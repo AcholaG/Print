@@ -15,6 +15,13 @@
       "when": 1797419257275,
       "tag": "0001_accounts_reputation_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797419701012,
+      "tag": "0002_email_notifications",
+      "breakpoints": true
     }
   ]
 }

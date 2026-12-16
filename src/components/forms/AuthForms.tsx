@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { signIn, signUp } from "@/app/actions/auth";
+import { changePassword, forgotPassword, resendVerification, resetPassword, signIn, signUp, updateAccount } from "@/app/actions/auth";
 import { ACCOUNT, regions, type OrgKind } from "@/lib/accounts";
 import { Field, FormError, Submit } from "./Form";
 
@@ -15,6 +15,7 @@ export function SignInForm({ next }: { next?: string }) {
       <Field label="Email"><input name="email" type="email" autoComplete="email" defaultValue={state?.values?.email} required /></Field>
       <Field label="Password"><input name="password" type="password" autoComplete="current-password" required /></Field>
       <Submit>Sign in</Submit>
+      <p className="muted small"><Link href="/forgot-password">Forgot your password?</Link></p>
       <p className="muted small">New to Print? <Link href="/sign-up">Create an account</Link></p>
     </form>
   );
@@ -67,6 +68,76 @@ export function SignUpForm({ initialType }: { initialType?: string }) {
       <Field label="Password" error={e.password} hint="At least 10 characters."><input name="password" type="password" autoComplete="new-password" minLength={10} required /></Field>
       <Submit>Create {ACCOUNT[kind].label.toLowerCase()} account</Submit>
       <p className="muted small">Already registered? <Link href="/sign-in">Sign in</Link></p>
+    </form>
+  );
+}
+
+export function ForgotPasswordForm() {
+  const [state, action] = useActionState(forgotPassword, undefined);
+  if (state?.values?.sent) return (
+    <div className="card padded auth-card"><h1>Check your email</h1><p>If {state.values.email} has an account, we have sent a link to reset the password. It works for one hour.</p><p className="muted small"><Link href="/sign-in">Back to sign in</Link></p></div>
+  );
+  return (
+    <form action={action} className="form card padded auth-card">
+      <h1>Reset your password</h1>
+      <p className="muted">Enter the email you signed up with and we’ll send you a link.</p>
+      <FormError error={state?.error} />
+      <Field label="Email" error={state?.errors?.email}><input name="email" type="email" autoComplete="email" defaultValue={state?.values?.email} required /></Field>
+      <Submit>Send reset link</Submit>
+      <p className="muted small"><Link href="/sign-in">Back to sign in</Link></p>
+    </form>
+  );
+}
+
+export function ResetPasswordForm({ token }: { token: string }) {
+  const [state, action] = useActionState(resetPassword, undefined);
+  const e = state?.errors ?? {};
+  return (
+    <form action={action} className="form card padded auth-card">
+      <h1>Choose a new password</h1>
+      <FormError error={state?.error} />
+      <input type="hidden" name="token" value={token} />
+      <Field label="New password" error={e.password} hint="At least 10 characters."><input name="password" type="password" autoComplete="new-password" minLength={10} required /></Field>
+      <Field label="Confirm new password" error={e.confirm}><input name="confirm" type="password" autoComplete="new-password" minLength={10} required /></Field>
+      <Submit>Save password and sign in</Submit>
+    </form>
+  );
+}
+
+export function ResendVerification() {
+  const [state, action] = useActionState(() => resendVerification(), undefined);
+  return (
+    <form action={action} className="form">
+      <FormError error={state?.error} />
+      {state?.values?.sent ? <p className="notice ok" role="status">Sent. Check your inbox (and spam folder) for the link.</p> : null}
+      <Submit className="secondary fit">Send the confirmation link again</Submit>
+    </form>
+  );
+}
+
+export function AccountForm({ name, notifications }: { name: string; notifications: boolean }) {
+  const [state, action] = useActionState(updateAccount, undefined);
+  return (
+    <form action={action} className="form ws-panel">
+      <h2>Your details</h2>
+      {state?.values?.saved ? <p className="notice ok" role="status">Saved.</p> : null}
+      <Field label="Your name" error={state?.errors?.name}><input name="name" defaultValue={state?.values?.name ?? name} required maxLength={120} /></Field>
+      <label className="check"><input type="checkbox" name="notifications" defaultChecked={notifications} /> Email me about new quotations, awards, messages and reviews</label>
+      <Submit>Save</Submit>
+    </form>
+  );
+}
+
+export function PasswordForm() {
+  const [state, action] = useActionState(changePassword, undefined);
+  const e = state?.errors ?? {};
+  return (
+    <form action={action} className="form ws-panel">
+      <h2>Password</h2>
+      {state?.values?.saved ? <p className="notice ok" role="status">Password changed. Other devices have been signed out.</p> : null}
+      <Field label="Current password" error={e.current}><input name="current" type="password" autoComplete="current-password" required /></Field>
+      <Field label="New password" error={e.password} hint="At least 10 characters."><input name="password" type="password" autoComplete="new-password" minLength={10} required /></Field>
+      <Submit>Change password</Submit>
     </form>
   );
 }

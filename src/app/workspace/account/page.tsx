@@ -1,0 +1,21 @@
+import { eq } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { AccountForm, PasswordForm, ResendVerification } from "@/components/forms/AuthForms";
+import { PageHead } from "@/components/workspace/PageHead";
+import { requireSession } from "@/lib/auth";
+
+export default async function AccountPage() {
+  const s = await requireSession();
+  const [u] = await db.select({ notifications: schema.users.emailNotifications }).from(schema.users).where(eq(schema.users.id, s.user.id)).limit(1);
+  return (
+    <>
+      <PageHead title="Account" intro={`Signed in as ${s.user.email}`} />
+      <section className="ws-panel">
+        <h2>Email address</h2>
+        {s.user.emailVerifiedAt ? <p>{s.user.email} is confirmed.</p> : <><p>{s.user.email} is not confirmed yet. You need a confirmed address to post, quote and message.</p><ResendVerification /></>}
+      </section>
+      <AccountForm name={s.user.name} notifications={u?.notifications ?? true} />
+      <PasswordForm />
+    </>
+  );
+}

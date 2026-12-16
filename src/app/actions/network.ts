@@ -5,11 +5,20 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { canBid, canPost, canPublish, currencies, hasListings, OPPORTUNITY, productCategories, regions, type OpportunityKind } from "@/lib/accounts";
-import { getSession, requireSession } from "@/lib/auth";
+import { getSession, requireSession, type Session } from "@/lib/auth";
+import { onAwarded, onBidSubmitted, onCompleted } from "@/lib/integrations/events";
+import { notifyAward, notifyMessage, notifyNewBid, notifyReview } from "@/lib/notify";
 import { today } from "@/lib/format";
 import { fieldErrors, toMinor, values, type FormState } from "@/lib/forms";
 
 const uuid = z.string().uuid();
+
+/** Writing to the network needs a confirmed email and an organization that isn't suspended. */
+function gateWrite(s: Session) {
+  if (s.org.suspendedAt) return "This account is suspended. Contact support if you think this is a mistake.";
+  if (!s.user.emailVerifiedAt) return "Confirm your email address first: open Account in your workspace to resend the link.";
+  return null;
+}
 const back = (form: FormData, fallback: string) => {
   const to = String(form.get("back") ?? "");
   return to.startsWith("/") && !to.startsWith("//") ? to : fallback;
@@ -46,6 +55,8 @@ const postSchema = z.object({ kind: z.enum(["update", "portfolio", "announcement
 export async function createPost(_: FormState, form: FormData): Promise<FormState> {
   const s = await requireSession();
   if (!canPublish(s.org.kind)) return { error: "Feed posts are for business accounts. You can like and comment." };
+  const blocked = gateWrite(s);
+  if (blocked) return { error: blocked };
   const v = values(form, ["kind", "body"]);
   const p = postSchema.safeParse(v);
   if (!p.success) return { errors: fieldErrors(p.error), values: v };
@@ -97,6 +108,8 @@ const opportunitySchema = z.object({
 
 export async function createOpportunity(_: FormState, form: FormData): Promise<FormState> {
   const s = await requireSession();
+  const blocked = gateWrite(s);
+  if (blocked) return { error: blocked };
   const v = values(form, ["kind", "title", "specifications", "quantity", "location", "currency", "budget", "closesOn"]);
   const p = opportunitySchema.safeParse(v);
   if (!p.success) return { errors: fieldErrors(p.error), values: v };
@@ -120,6 +133,8 @@ const bidSchema = z.object({
 
 export async function submitBid(_: FormState, form: FormData): Promise<FormState> {
   const s = await requireSession();
+  const blocked = gateWrite(s);
+  if (blocked) return { error: blocked };
   const opportunityId = uuid.parse(form.get("opportunityId"));
   const v = values(form, ["amount", "leadTimeDays", "details"]);
   const p = bidSchema.safeParse(v);
@@ -131,8 +146,10 @@ export async function submitBid(_: FormState, form: FormData): Promise<FormState
   if (o.orgId === s.org.id) return { error: "You cannot quote on your own request." };
   if (!canBid(s.org.kind, o.kind as OpportunityKind)) return { error: "Your account type cannot quote on this." };
   // One bid per organization; resubmitting replaces it while the opportunity is open.
-  await db.insert(schema.bids).values({ opportunityId, orgId: s.org.id, submittedBy: s.user.id, amountMinor, currency: o.currency, leadTimeDays: p.data.leadTimeDays, details: p.data.details })
-    .onConflictDoUpdate({ target: [schema.bids.opportunityId, schema.bids.orgId], set: { amountMinor, leadTimeDays: p.data.leadTimeDays, details: p.data.details, status: "submitted", submittedBy: s.user.id, updatedAt: new Date() } });
+  const [saved] = await db.insert(schema.bids).values({ opportunityId, orgId: s.org.id, submittedBy: s.user.id, amountMinor, currency: o.currency, leadTimeDays: p.data.leadTimeDays, details: p.data.details })
+    .onConflictDoUpdate({ target: [schema.bids.opportunityId, schema.bids.orgId], set: { amountMinor, leadTimeDays: p.data.leadTimeDays, details: p.data.details, status: "submitted", submittedBy: s.user.id, updatedAt: new Date() } })
+    .returning({ id: schema.bids.id, inserted: sql<boolean>`(xmax = 0)` });
+  if (saved?.inserted) { notifyNewBid(o, s.org.name); await onBidSubmitted(o, saved.id); }
   revalidatePath(`/opportunities/${opportunityId}`);
   redirect(`/opportunities/${opportunityId}?sent=1`);
 }
@@ -169,6 +186,8 @@ export async function awardBid(form: FormData) {
     await tx.update(schema.bids).set({ status: sql`case when ${schema.bids.id} = ${bidId} then 'awarded'::bid_status else 'not_selected'::bid_status end`, updatedAt: new Date() })
       .where(and(eq(schema.bids.opportunityId, id), eq(schema.bids.status, "submitted")));
   });
+  await notifyAward(id);
+  await onAwarded(id);
   revalidatePath(`/workspace/requests/${id}`);
   redirect(`/workspace/requests/${id}?awarded=1`);
 }
@@ -179,6 +198,7 @@ export async function completeOpportunity(form: FormData) {
   const id = uuid.parse(form.get("id"));
   await db.update(schema.opportunities).set({ completedAt: new Date() })
     .where(and(eq(schema.opportunities.id, id), eq(schema.opportunities.orgId, s.org.id), eq(schema.opportunities.status, "awarded"), isNull(schema.opportunities.completedAt)));
+  await onCompleted(id);
   revalidatePath(`/workspace/requests/${id}`);
   redirect(`/workspace/requests/${id}?completed=1#review`);
 }
@@ -199,8 +219,10 @@ export async function submitReview(_: FormState, form: FormData): Promise<FormSt
     from opportunities o join bids b on b.id = o.awarded_bid_id
     where o.id = ${id.data} and o.org_id = ${s.org.id} and o.status = 'awarded' and o.completed_at is not null
     on conflict (opportunity_id) do nothing
-    returning reviewee_org_id`);
+    returning reviewee_org_id, (select title from opportunities where id = ${id.data}) as title`);
   if (!rows.rows.length) return { error: "This job can't be reviewed: it isn't completed, or it already has a review." };
+  const r = rows.rows[0] as { reviewee_org_id: string; title: string };
+  notifyReview(r.reviewee_org_id, s.org.name, p.data.rating, r.title);
   revalidatePath("/", "layout");
   redirect(`/workspace/requests/${id.data}?reviewed=1`);
 }
@@ -221,6 +243,8 @@ export async function createProduct(_: FormState, form: FormData): Promise<FormS
 
 export async function sendMessage(_: FormState, form: FormData): Promise<FormState> {
   const s = await requireSession();
+  const blocked = gateWrite(s);
+  if (blocked) return { error: blocked };
   const v = values(form, ["to", "body"]);
   const to = uuid.safeParse(v.to);
   const body = v.body.trim();
@@ -228,6 +252,7 @@ export async function sendMessage(_: FormState, form: FormData): Promise<FormSta
   if (!body) return { errors: { body: "Write a message." }, values: v };
   if (to.data === s.org.id) return { errors: { to: "Choose another organization." }, values: v };
   await db.insert(schema.messages).values({ fromOrgId: s.org.id, toOrgId: to.data, senderUserId: s.user.id, body: body.slice(0, 5000) });
+  notifyMessage(to.data, s.org.name);
   revalidatePath("/messages");
   redirect("/messages?sent=1");
 }

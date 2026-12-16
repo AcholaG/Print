@@ -29,6 +29,10 @@ export async function WorkspaceNav({ s }: { s: Session }) {
     ...(kind === "printer" ? [{ href: "/workspace/listings", label: "Products and services", icon: "tag" }] : []),
     { href: "/messages", label: "Messages", icon: "message" },
     { href: "/saved", label: "Saved", icon: "star" },
+    ...(kind !== "individual" ? [{ href: "/workspace/team", label: "Team", icon: "users" }] : []),
+    ...(kind !== "individual" ? [{ href: "/workspace/verification", label: "Verification", icon: "shield" }] : []),
+    ...(kind === "printer" || kind === "supplier" ? [{ href: "/workspace/plan", label: "Plan", icon: "spark" }] : []),
+    { href: "/workspace/account", label: "Account", icon: "key" },
   ] });
   const create = [
     ...(canPublish(kind) ? [{ href: "/workspace/posts/new", label: "Feed post", icon: "news" }] : []),
