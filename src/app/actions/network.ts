@@ -1,13 +1,14 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { canBid, canPost, canPublish, currencies, hasListings, OPPORTUNITY, productCategories, regions, type OpportunityKind } from "@/lib/accounts";
 import { getSession, requireSession, type Session } from "@/lib/auth";
-import { onAwarded, onBidSubmitted, onCompleted } from "@/lib/integrations/events";
-import { notifyAward, notifyMessage, notifyNewBid, notifyReview } from "@/lib/notify";
+import { onBidSubmitted } from "@/lib/integrations/events";
+import { awardOpportunity, completeAwarded, setOpportunityState } from "@/lib/workflow";
+import { notifyMessage, notifyNewBid, notifyReview } from "@/lib/notify";
 import { today } from "@/lib/format";
 import { filesFrom, ImageError, removeImages, saveImage, saveImages } from "@/lib/media";
 import { currentPlan } from "@/lib/plans";
@@ -197,29 +198,14 @@ export async function withdrawBid(form: FormData) {
 export async function setOpportunityStatus(form: FormData) {
   const s = await requireSession();
   const id = uuid.parse(form.get("id"));
-  const status = z.enum(["open", "closed", "cancelled"]).parse(form.get("status"));
-  // Only the owner, and never after an award.
-  await db.update(schema.opportunities).set({ status })
-    .where(and(eq(schema.opportunities.id, id), eq(schema.opportunities.orgId, s.org.id), sql`${schema.opportunities.status} <> 'awarded'`));
+  await setOpportunityState(id, s.org.id, z.enum(["open", "closed", "cancelled"]).parse(form.get("status")));
   revalidatePath(`/workspace/requests/${id}`);
 }
 
 export async function awardBid(form: FormData) {
   const s = await requireSession();
   const id = uuid.parse(form.get("id"));
-  const bidId = uuid.parse(form.get("bidId"));
-  await db.transaction(async (tx) => {
-    // The conditional update is the claim: it succeeds once, for the owner, on an unawarded opportunity.
-    const [o] = await tx.update(schema.opportunities).set({ status: "awarded", awardedBidId: bidId })
-      .where(and(eq(schema.opportunities.id, id), eq(schema.opportunities.orgId, s.org.id), sql`${schema.opportunities.status} in ('open','closed')`,
-        sql`exists (select 1 from bids b where b.id = ${bidId} and b.opportunity_id = ${id} and b.status = 'submitted')`))
-      .returning({ id: schema.opportunities.id });
-    if (!o) return;
-    await tx.update(schema.bids).set({ status: sql`case when ${schema.bids.id} = ${bidId} then 'awarded'::bid_status else 'not_selected'::bid_status end`, updatedAt: new Date() })
-      .where(and(eq(schema.bids.opportunityId, id), eq(schema.bids.status, "submitted")));
-  });
-  await notifyAward(id);
-  await onAwarded(id);
+  await awardOpportunity(id, s.org.id, uuid.parse(form.get("bidId")));
   revalidatePath(`/workspace/requests/${id}`);
   redirect(`/workspace/requests/${id}?awarded=1`);
 }
@@ -228,9 +214,7 @@ export async function awardBid(form: FormData) {
 export async function completeOpportunity(form: FormData) {
   const s = await requireSession();
   const id = uuid.parse(form.get("id"));
-  await db.update(schema.opportunities).set({ completedAt: new Date() })
-    .where(and(eq(schema.opportunities.id, id), eq(schema.opportunities.orgId, s.org.id), eq(schema.opportunities.status, "awarded"), isNull(schema.opportunities.completedAt)));
-  await onCompleted(id);
+  await completeAwarded(id, s.org.id);
   revalidatePath(`/workspace/requests/${id}`);
   redirect(`/workspace/requests/${id}?completed=1#review`);
 }
