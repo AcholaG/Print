@@ -43,6 +43,13 @@
       "when": 1797420466979,
       "tag": "0005_profile_views",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797432274256,
+      "tag": "0006_must_change_password",
+      "breakpoints": true
     }
   ]
 }

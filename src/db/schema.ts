@@ -31,6 +31,8 @@ export const users = pgTable("users", {
   emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
   // Transactional notifications (new quotations, awards, messages, reviews). Account emails are always sent.
   emailNotifications: boolean("email_notifications").notNull().default(true),
+  // Set for accounts created with a temporary password: the person must choose their own before using the workspace.
+  mustChangePassword: boolean("must_change_password").notNull().default(false),
   createdAt: created(),
 }, (t) => [uniqueIndex("users_email_lower").on(sql`lower(${t.email})`)]);
 

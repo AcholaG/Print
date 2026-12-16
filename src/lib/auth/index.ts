@@ -10,6 +10,14 @@ export type Session = NonNullable<Awaited<ReturnType<typeof readSession>>>;
 export const getSession = cache(readSession);
 
 export async function requireSession(): Promise<Session> {
+  const s = await requireSignedIn();
+  // An account created with a temporary password can do nothing else until its owner chooses a new one.
+  if (s.user.mustChangePassword) redirect("/set-password");
+  return s;
+}
+
+/** Signed in, even if a new password is still owed. Only for the password change itself. */
+export async function requireSignedIn(): Promise<Session> {
   const s = await getSession();
   if (!s) redirect("/sign-in");
   return s;

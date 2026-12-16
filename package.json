@@ -15,6 +15,7 @@
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.mts",
     "db:sample": "tsx --env-file-if-exists=.env.local scripts/sample-data.mts",
     "admin:grant": "tsx --env-file-if-exists=.env.local scripts/admin-grant.mts",
+    "admin:create": "tsx --env-file-if-exists=.env.local scripts/create-admin.mts",
     "preview": "npm run build:worker && wrangler dev",
     "deploy": "npm run build:worker && wrangler deploy",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",

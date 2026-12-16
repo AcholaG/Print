@@ -128,16 +128,16 @@ export function AccountForm({ name, notifications }: { name: string; notificatio
   );
 }
 
-export function PasswordForm() {
+export function PasswordForm({ first = false }: { first?: boolean }) {
   const [state, action] = useActionState(changePassword, undefined);
   const e = state?.errors ?? {};
   return (
-    <form action={action} className="form ws-panel">
-      <h2>Password</h2>
+    <form action={action} className={first ? "form" : "form ws-panel"}>
+      {first ? null : <h2>Password</h2>}
       {state?.values?.saved ? <p className="notice ok" role="status">Password changed. Other devices have been signed out.</p> : null}
-      <Field label="Current password" error={e.current}><input name="current" type="password" autoComplete="current-password" required /></Field>
+      <Field label={first ? "Temporary password" : "Current password"} error={e.current}><input name="current" type="password" autoComplete="current-password" required /></Field>
       <Field label="New password" error={e.password} hint="At least 10 characters."><input name="password" type="password" autoComplete="new-password" minLength={10} required /></Field>
-      <Submit>Change password</Submit>
+      <Submit>{first ? "Save my new password" : "Change password"}</Submit>
     </form>
   );
 }

@@ -2,9 +2,11 @@ import Link from "next/link";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { PageHead } from "@/components/workspace/PageHead";
+import { Notice } from "@/components/ui";
 
 /** Counts from our own tables only. */
-export default async function AdminOverview() {
+export default async function AdminOverview({ searchParams }: { searchParams: Promise<{ password?: string }> }) {
+  const sp = await searchParams;
   const [c] = (await db.execute(sql`select
     (select count(*) from verification_requests where status = 'pending')::int as verification,
     (select count(*) from reports where status = 'open')::int as reports,
@@ -25,6 +27,7 @@ export default async function AdminOverview() {
   return (
     <>
       <PageHead title="Admin" intro="Moderation, verification and plans. Every figure is a count from Printopia’s own records." />
+      {sp.password ? <Notice tone="ok">Your new password is saved. You’re signed in as a super admin.</Notice> : null}
       <ul className="ws-kpis">{tiles.map((k) => <li key={k.label} className={k.hot ? "hot" : ""}><Link href={k.href}><span className="ws-kpi-label">{k.label}</span><b>{k.value}</b><span className="ws-kpi-sub">{k.sub}</span></Link></li>)}</ul>
     </>
   );

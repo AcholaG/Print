@@ -5,7 +5,7 @@ import { db, schema } from "@/db";
 import { regions } from "@/lib/accounts";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession, deleteSession } from "@/lib/auth/session";
-import { requireSession } from "@/lib/auth";
+import { requireSession, requireSignedIn } from "@/lib/auth";
 import { consumeToken, recentlySent, sendPasswordReset, sendVerification } from "@/lib/email/account";
 import { revalidatePath } from "next/cache";
 import { eq, sql } from "drizzle-orm";
@@ -58,6 +58,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   // The same message whether the email or the password is wrong.
   if (!user || !(await verifyPassword(password, user.passwordHash))) return { error: "That email and password do not match an account.", values: { email } };
   await createSession(user.id);
+  if (user.mustChangePassword) redirect("/set-password");
   const next = String(form.get("next") ?? "");
   redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/workspace");
 }
@@ -103,7 +104,7 @@ export async function resetPassword(_: FormState, form: FormData): Promise<FormS
   const userId = await consumeToken(String(form.get("token") ?? ""), "reset_password");
   if (!userId) return { error: "This link has expired or was already used. Ask for a new one." };
   // A reset proves control of the inbox, so it also confirms the address. Every existing session ends.
-  await db.update(schema.users).set({ passwordHash: await hashPassword(p.data), emailVerifiedAt: sql`coalesce(${schema.users.emailVerifiedAt}, now())` }).where(eq(schema.users.id, userId));
+  await db.update(schema.users).set({ passwordHash: await hashPassword(p.data), mustChangePassword: false, emailVerifiedAt: sql`coalesce(${schema.users.emailVerifiedAt}, now())` }).where(eq(schema.users.id, userId));
   await db.delete(schema.sessions).where(eq(schema.sessions.userId, userId));
   await createSession(userId);
   redirect("/workspace?reset=1");
@@ -120,14 +121,16 @@ export async function updateAccount(_: FormState, form: FormData): Promise<FormS
 }
 
 export async function changePassword(_: FormState, form: FormData): Promise<FormState> {
-  const s = await requireSession();
+  const s = await requireSignedIn();
   const [u] = await db.select({ hash: schema.users.passwordHash }).from(schema.users).where(eq(schema.users.id, s.user.id)).limit(1);
   if (!u || !(await verifyPassword(String(form.get("current") ?? ""), u.hash))) return { errors: { current: "That isn't your current password." } };
   const p = newPassword.safeParse(form.get("password"));
   if (!p.success) return { errors: { password: p.error.issues[0].message } };
-  await db.update(schema.users).set({ passwordHash: await hashPassword(p.data) }).where(eq(schema.users.id, s.user.id));
+  if (await verifyPassword(p.data, u.hash)) return { errors: { password: "Choose a password different from the current one." } };
+  await db.update(schema.users).set({ passwordHash: await hashPassword(p.data), mustChangePassword: false }).where(eq(schema.users.id, s.user.id));
   // Sign out every device, then start a fresh session here.
   await db.delete(schema.sessions).where(eq(schema.sessions.userId, s.user.id));
   await createSession(s.user.id);
+  if (s.user.mustChangePassword) redirect(s.user.isAdmin ? "/admin?password=1" : "/workspace");
   return { values: { saved: "1" } };
 }

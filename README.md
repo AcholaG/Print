@@ -33,7 +33,8 @@ Same setup as Industrial Journal and DGL: OpenNext on Cloudflare Workers (`wrang
 3. Secrets: `npx wrangler secret put DATABASE_URL` (Neon, pooled is fine), `CRON_SECRET` (32+ chars), and when ready
    `RESEND_API_KEY`, `PAYSTACK_SECRET_KEY`, `IJ_SHARED_SECRET`. Set `APP_URL`, `EMAIL_FROM` and `IJ_EVENTS_URL` in `vars`.
 4. `npm run deploy`
-5. Make yourself an admin: sign up on the site, then `DATABASE_URL=<neon url> npm run admin:grant -- you@example.com`.
+5. Admins: `DATABASE_URL=<neon url> npm run admin:create -- you@example.com` creates a super admin with a temporary
+   password (they must choose their own at first sign-in); `npm run admin:grant -- <email>` promotes an existing login.
 
 Live (temporary address): https://printopia.g2achola.workers.dev. Until email sending is set up, `REQUIRE_EMAIL_CONFIRMATION` is "0"
 in `wrangler.jsonc`; set it back to "1" with `RESEND_API_KEY`.
