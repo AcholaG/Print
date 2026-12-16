@@ -5,11 +5,14 @@ import { Bookmark, Menu, Search } from "lucide-react";
 import { LogoMark } from "@/components/Logo";
 import { initials } from "@/lib/format";
 
-export function Topbar({ account, menu = false, search = true }: { account: { name: string } | null; menu?: boolean; search?: boolean }) {
+export type TopLink = { href: string; label: string };
+
+export function Topbar({ account, menu = false, search = true, links }: { account: { name: string } | null; menu?: boolean; search?: boolean; links?: TopLink[] }) {
   return (
-    <header className="topbar">
+    <header className={`topbar${links ? " with-links" : ""}`}>
       {menu ? <label htmlFor="nav-toggle" className="icon-btn mobile-menu" aria-label="Open navigation"><Menu /></label> : null}
       <Link className="brand" href="/"><LogoMark className="brand-logo" size={36} />Printopia</Link>
+      {links ? <TopLinks links={links} /> : null}
       {search ? <SearchBox /> : <div className="grow" />}
       <div className="header-end">
         {account ? (
@@ -20,7 +23,7 @@ export function Topbar({ account, menu = false, search = true }: { account: { na
         ) : (
           <>
             <Link className="text-link" href="/sign-in">Sign in</Link>
-            <Link className="primary" href="/sign-up">Join</Link>
+            <Link className="primary" href="/sign-up">{links ? "Join Printopia" : "Join"}</Link>
           </>
         )}
       </div>
@@ -28,12 +31,25 @@ export function Topbar({ account, menu = false, search = true }: { account: { na
   );
 }
 
+/** Horizontal navigation (Discover and other full-width pages). Below 900px it wraps to a scrollable row. */
+export function TopLinks({ links }: { links: TopLink[] }) {
+  const path = usePathname();
+  return (
+    <nav className="toplinks" aria-label="Main">
+      {links.map((l) => {
+        const on = l.href === "/" ? path === "/" : path.startsWith(l.href.split("?")[0]);
+        return <Link key={l.href} href={l.href} className={on ? "on" : ""} aria-current={on ? "page" : undefined}>{l.label}</Link>;
+      })}
+    </nav>
+  );
+}
+
 function SearchBox() {
   const params = useSearchParams();
   const router = useRouter();
   const path = usePathname();
-  // Discover has no list of its own: searching from it goes to the directory.
-  const target = path === "/" || path.startsWith("/workspace") || path.startsWith("/sign") ? "/companies" : path;
+  // Pages without a list of their own search everything (/search); list pages filter themselves.
+  const target = path === "/" || path.startsWith("/workspace") || path.startsWith("/sign") ? "/search" : path;
   return (
     <form className="global-search" role="search" onSubmit={(e) => {
       e.preventDefault();

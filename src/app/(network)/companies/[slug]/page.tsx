@@ -1,3 +1,4 @@
+import { categoryBySlug } from "@/lib/categories";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
@@ -51,7 +52,7 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
           <h1 className="detail-title">{org.name}</h1>
           <p className="muted">{ACCOUNT[org.kind].label} · <MapPin size={14} /> {org.location}{org.source === "industrial_journal" ? " · Industrial Journal member" : ""}</p>
           {org.description ? <p className="pre">{org.description}</p> : null}
-          <div className="chips">{org.services.map((x) => <span className="tag" key={x}>{x}</span>)}</div>
+          <div className="chips">{org.categories.map(categoryBySlug).map((c) => c ? <Link className="tag" key={c.slug} href={`/companies?cat=${c.slug}`}>{c.label}</Link> : null)}{org.services.map((x) => <span className="tag" key={x}>{x}</span>)}</div>
           {org.kind === "printer" || org.kind === "supplier" ? <Reputation {...rep} /> : null}
           <p className="muted small">{org.verifiedAt ? `Business verified by Printopia on ${formatDate(org.verifiedAt)}` : "Business not verified yet"}</p>
           <p className="contact-line">

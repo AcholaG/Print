@@ -12,7 +12,7 @@ export function Empty({ children }: { children: ReactNode }) { return <div class
 export function PageIntro({ eyebrow, title, subtitle, action }: { eyebrow: string; title: string; subtitle?: string; action?: ReactNode }) {
   return (
     <div className="page-intro">
-      <div><span className="eyebrow">PRINT NETWORK / {eyebrow.toUpperCase()}</span><h1>{title}</h1>{subtitle ? <p>{subtitle}</p> : null}</div>
+      <div><span className="eyebrow">PRINTOPIA / {eyebrow.toUpperCase()}</span><h1>{title}</h1>{subtitle ? <p>{subtitle}</p> : null}</div>
       {action}
     </div>
   );

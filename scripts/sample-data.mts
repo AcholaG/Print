@@ -19,22 +19,22 @@ async function hash(pw: string) {
 const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
 type Kind = "printer" | "supplier" | "corporate" | "individual";
-const orgs: { slug: string; kind: Kind; name: string; location: string; description: string; services: string[]; login?: string }[] = [
-  { slug: "precision-print-studio", kind: "printer", name: "Precision Print Studio", location: "Nairobi, Kenya", description: "Commercial print, packaging and finishing for growing brands.", services: ["Offset printing", "Packaging", "Book production"], login: "printer" },
-  { slug: "kigali-label-works", kind: "printer", name: "Kigali Label Works", location: "Kigali, Rwanda", description: "Specialist labels, flexible packaging and finishing.", services: ["Labels", "Digital printing", "Lamination"] },
-  { slug: "lakeview-press", kind: "printer", name: "Lakeview Press", location: "Kisumu, Kenya", description: "Books, exercise books and school materials.", services: ["Book printing", "Perfect binding", "Exercise books"] },
-  { slug: "regional-paper-supply", kind: "supplier", name: "Regional Paper Supply", location: "Nairobi, Kenya", description: "Wholesale substrates and consumables for commercial printers.", services: ["Paper", "Kraft board", "Consumables"], login: "supplier" },
-  { slug: "press-equipment-east-africa", kind: "supplier", name: "Press Equipment East Africa", location: "Dar es Salaam, Tanzania", description: "Production equipment and specialist maintenance.", services: ["Machinery", "Spare parts", "Maintenance"] },
-  { slug: "highland-board-and-paper", kind: "supplier", name: "Highland Board & Paper", location: "Nairobi, Kenya", description: "Coated papers, boards and cut-to-size sheets.", services: ["Coated paper", "Duplex board", "Sheeting"] },
-  { slug: "eastland-retail-group", kind: "corporate", name: "Eastland Retail Group", location: "Kampala, Uganda", description: "Retail procurement and regional distribution.", services: [], login: "corporate" },
-  { slug: "sample-author", kind: "individual", name: "Sample Author", location: "Nairobi, Kenya", description: "Independent author publishing a first novel.", services: [], login: "client" },
+const orgs: { categories: string[]; slug: string; kind: Kind; name: string; location: string; description: string; services: string[]; login?: string }[] = [
+  { categories: ["commercial", "packaging", "books", "finishing"], slug: "precision-print-studio", kind: "printer", name: "Precision Print Studio", location: "Nairobi, Kenya", description: "Commercial print, packaging and finishing for growing brands.", services: ["Offset printing", "Packaging", "Book production"], login: "printer" },
+  { categories: ["labels", "packaging", "finishing"], slug: "kigali-label-works", kind: "printer", name: "Kigali Label Works", location: "Kigali, Rwanda", description: "Specialist labels, flexible packaging and finishing.", services: ["Labels", "Digital printing", "Lamination"] },
+  { categories: ["books", "commercial"], slug: "lakeview-press", kind: "printer", name: "Lakeview Press", location: "Kisumu, Kenya", description: "Books, exercise books and school materials.", services: ["Book printing", "Perfect binding", "Exercise books"] },
+  { categories: ["paper", "inks"], slug: "regional-paper-supply", kind: "supplier", name: "Regional Paper Supply", location: "Nairobi, Kenya", description: "Wholesale substrates and consumables for commercial printers.", services: ["Paper", "Kraft board", "Consumables"], login: "supplier" },
+  { categories: ["machinery", "technical-services"], slug: "press-equipment-east-africa", kind: "supplier", name: "Press Equipment East Africa", location: "Dar es Salaam, Tanzania", description: "Production equipment and specialist maintenance.", services: ["Machinery", "Spare parts", "Maintenance"] },
+  { categories: ["paper", "packaging-materials"], slug: "highland-board-and-paper", kind: "supplier", name: "Highland Board & Paper", location: "Nairobi, Kenya", description: "Coated papers, boards and cut-to-size sheets.", services: ["Coated paper", "Duplex board", "Sheeting"] },
+  { categories: [], slug: "eastland-retail-group", kind: "corporate", name: "Eastland Retail Group", location: "Kampala, Uganda", description: "Retail procurement and regional distribution.", services: [], login: "corporate" },
+  { categories: [], slug: "sample-author", kind: "individual", name: "Sample Author", location: "Nairobi, Kenya", description: "Independent author publishing a first novel.", services: [], login: "client" },
 ];
 
 const password = process.env.SAMPLE_PASSWORD;
 if (password && password.length < 10) throw new Error("SAMPLE_PASSWORD must be at least 10 characters.");
 const ids: Record<string, string> = {};
 for (const o of orgs) {
-  const [row] = await db.insert(schema.organizations).values({ slug: o.slug, kind: o.kind, name: o.name, location: o.location, description: o.description, services: o.services })
+  const [row] = await db.insert(schema.organizations).values({ slug: o.slug, kind: o.kind, name: o.name, location: o.location, description: o.description, services: o.services, categories: o.categories })
     .onConflictDoUpdate({ target: schema.organizations.slug, set: { name: o.name } }).returning({ id: schema.organizations.id });
   ids[o.slug] = row.id;
   if (password && o.login) {

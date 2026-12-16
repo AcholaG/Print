@@ -4,9 +4,9 @@ import { createOpportunity, createPost, createProduct, sendMessage, submitBid, s
 import { currencies, OPPORTUNITY, POST_KINDS, productCategories, regions, type OpportunityKind } from "@/lib/accounts";
 import { Field, FormError, Submit } from "./Form";
 
-type Org = { name: string; location: string; description: string; services: string[]; website: string | null; phone: string | null };
+type Org = { name: string; location: string; description: string; services: string[]; categories: string[]; website: string | null; phone: string | null };
 
-export function ProfileForm({ org, individual }: { org: Org; individual: boolean }) {
+export function ProfileForm({ org, individual, categories = [] }: { org: Org; individual: boolean; categories?: { slug: string; label: string; hint: string }[] }) {
   const [state, action] = useActionState(updateProfile, undefined);
   const v = state?.values;
   const e = state?.errors ?? {};
@@ -16,7 +16,17 @@ export function ProfileForm({ org, individual }: { org: Org; individual: boolean
       <Field label={individual ? "Your name" : "Business or organization name"} error={e.name}><input name="name" defaultValue={v?.name ?? org.name} required maxLength={120} /></Field>
       <Field label="Location" error={e.location}><select name="location" defaultValue={v?.location ?? org.location}>{regions.map((r) => <option key={r}>{r}</option>)}</select></Field>
       <Field label="About" error={e.description}><textarea name="description" rows={4} maxLength={1500} defaultValue={v?.description ?? org.description} /></Field>
-      {!individual ? <Field label="Services (comma separated)" error={e.services}><input name="services" defaultValue={v?.services ?? org.services.join(", ")} /></Field> : <input type="hidden" name="services" value="" />}
+      {categories.length ? (
+        <fieldset className="category-picks">
+          <legend>What you do</legend>
+          <p className="muted small">Tick every category you offer. Buyers browse companies by these.</p>
+          {e.categories ? <p className="field-error">{e.categories}</p> : null}
+          <div>{categories.map((c) => (
+            <label key={c.slug}><input type="checkbox" name="categories" value={c.slug} defaultChecked={org.categories.includes(c.slug)} /><span><b>{c.label}</b><small className="muted">{c.hint}</small></span></label>
+          ))}</div>
+        </fieldset>
+      ) : null}
+      {!individual ? <Field label="Specialities (comma separated)" hint="For example: offset, UV spot, cold foil, Heidelberg Speedmaster." error={e.services}><input name="services" defaultValue={v?.services ?? org.services.join(", ")} /></Field> : <input type="hidden" name="services" value="" />}
       <div className="form-row">
         <Field label="Website" error={e.website}><input name="website" type="url" placeholder="https://" defaultValue={v?.website ?? org.website ?? ""} /></Field>
         <Field label="Phone" error={e.phone}><input name="phone" type="tel" defaultValue={v?.phone ?? org.phone ?? ""} /></Field>

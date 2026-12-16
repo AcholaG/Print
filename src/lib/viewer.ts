@@ -10,5 +10,5 @@ export async function viewerContext() {
   return { s, viewer: { orgId: s.org.id, kind: s.org.kind }, saved: new Set([...saved.posts, ...saved.opportunities]) };
 }
 
-export type Search = Promise<{ q?: string; in?: string; tab?: string; to?: string; sent?: string; next?: string; type?: string; reported?: string }>;
+export type Search = Promise<{ q?: string; in?: string; tab?: string; to?: string; sent?: string; next?: string; type?: string; reported?: string; cat?: string }>;
 export const clean = (v?: string) => (v ?? "").trim().slice(0, 100) || undefined;

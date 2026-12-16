@@ -1,4 +1,5 @@
 "use server";
+import { categoriesFor } from "@/lib/categories";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
@@ -43,8 +44,10 @@ export async function updateProfile(_: FormState, form: FormData): Promise<FormS
   const v = values(form, ["name", "location", "description", "services", "website", "phone"]);
   const p = profileSchema.safeParse(v);
   if (!p.success) return { errors: fieldErrors(p.error), values: v };
+  const allowed = new Set(categoriesFor(s.org.kind).map((c) => c.slug));
+  const categories = [...new Set(form.getAll("categories").map(String))].filter((c) => allowed.has(c));
   await db.update(schema.organizations).set({
-    name: p.data.name, location: p.data.location, description: p.data.description,
+    name: p.data.name, location: p.data.location, description: p.data.description, categories,
     services: p.data.services.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 20),
     website: p.data.website || null, phone: p.data.phone || null, updatedAt: new Date(),
   }).where(eq(schema.organizations.id, s.org.id));

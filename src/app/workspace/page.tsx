@@ -24,7 +24,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const live = sent.filter((b) => b.bid.status === "submitted").length;
   const t = today();
   const in3 = new Date(Date.parse(t) + 3 * 86400000).toISOString().slice(0, 10);
-  const profileDone = s.org.description.length > 20 && (kind === "individual" || s.org.services.length > 0);
+  const profileDone = s.org.description.length > 20 && (kind === "individual" || kind === "corporate" || s.org.categories.length > 0 || s.org.services.length > 0);
 
   const attention: { text: string; area: string; href: string; warn?: boolean }[] = [];
   for (const p of openPosted) if (p.bids && p.op.status !== "awarded") attention.push({ text: `${plural(p.bids, "quotation")} to compare on “${p.op.title}”`, area: "Award", href: `/workspace/requests/${p.op.id}`, warn: true });

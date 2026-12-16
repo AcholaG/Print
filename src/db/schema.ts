@@ -51,6 +51,8 @@ export const organizations = pgTable("organizations", {
   location: text("location").notNull().default("Nairobi, Kenya"),
   description: text("description").notNull().default(""),
   services: text("services").array().notNull().default(sql`'{}'::text[]`),
+  // Slugs from src/lib/categories.ts (what they do, for browsing); services above are free-text specialities.
+  categories: text("categories").array().notNull().default(sql`'{}'::text[]`),
   website: text("website"),
   phone: text("phone"),
   source: recordSource("source").notNull().default("print"),

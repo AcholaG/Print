@@ -1,3 +1,4 @@
+import { categoryLabels } from "@/lib/categories";
 import Link from "next/link";
 import { ChevronRight, Layers, MessageCircle, Send, ThumbsUp } from "lucide-react";
 import { Avatar, Reputation } from "@/components/ui";
@@ -80,7 +81,7 @@ export function OpportunityCard({ row: { op, owner }, viewer, saved, back }: { r
   );
 }
 
-type OrgRow = { org: { id: string; slug: string; name: string; kind: OrgKind; location: string; description: string; services: string[]; verifiedAt: Date | null; logoKey: string | null } } & Rep;
+type OrgRow = { org: { id: string; slug: string; name: string; kind: OrgKind; location: string; description: string; services: string[]; categories: string[]; verifiedAt: Date | null; logoKey: string | null } } & Rep;
 
 export function CompanyCard({ row: { org, ...rep }, featured }: { row: OrgRow; featured?: boolean }) {
   return (
@@ -91,7 +92,7 @@ export function CompanyCard({ row: { org, ...rep }, featured }: { row: OrgRow; f
         <h3>{org.name}</h3>
         <p className="muted">{ACCOUNT[org.kind].label} · {org.location}{org.verifiedAt ? " · Verified" : ""}{featured ? " · Featured" : ""}</p>
         <p className="clamp">{org.description || "No description yet."}</p>
-        <div className="chips">{org.services.slice(0, 4).map((s) => <span className="tag" key={s}>{s}</span>)}</div>
+        <div className="chips">{[...categoryLabels(org.categories), ...org.services].slice(0, 4).map((s) => <span className="tag" key={s}>{s}</span>)}</div>
         <Reputation {...rep} />
         <div className="actions">
           <Link className="primary" href={`/companies/${org.slug}`}>View profile</Link>

@@ -2,8 +2,11 @@ import "server-only";
 import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { OrgKind } from "@/lib/accounts";
+import { categoriesMatching } from "@/lib/categories";
 
 const o = schema.organizations;
+/** Companies that list any of these category slugs. */
+const inCategories = (slugs: string[]) => slugs.length ? sql`${o.categories} && array[${sql.join(slugs.map((c) => sql`${c}`), sql`, `)}]::text[]` : undefined;
 
 /*
  * Reputation, the Fiverr/Upwork way, from our own records only:
@@ -22,15 +25,16 @@ export type Reputation = { jobs: number; rating: number | null; ratings: number;
 
 const active = isNull(o.suspendedAt);
 
-export async function listOrgs({ q, region, kind, kinds }: { q?: string; region?: string; kind?: OrgKind; kinds?: OrgKind[] }) {
+export async function listOrgs({ q, region, kind, kinds, category, limit = 60 }: { q?: string; region?: string; kind?: OrgKind; kinds?: OrgKind[]; category?: string; limit?: number }) {
   const where = [
     active,
+    category ? sql`${category} = any(${o.categories})` : undefined,
     kind ? eq(o.kind, kind) : kinds ? inArray(o.kind, kinds) : undefined,
     region ? eq(o.location, region) : undefined,
-    q ? or(ilike(o.name, `%${q}%`), ilike(o.description, `%${q}%`), sql`array_to_string(${o.services}, ' ') ilike ${`%${q}%`}`) : undefined,
+    q ? or(ilike(o.name, `%${q}%`), ilike(o.description, `%${q}%`), sql`array_to_string(${o.services}, ' ') ilike ${`%${q}%`}`, inCategories(categoriesMatching(q))) : undefined,
   ].filter(Boolean);
   return db.select({ org: o, ...reputationFields }).from(o).where(and(...where))
-    .orderBy(desc(jobsCompleted), sql`${ratingAvg} desc nulls last`, desc(ratingCount), o.name).limit(60);
+    .orderBy(desc(jobsCompleted), sql`${ratingAvg} desc nulls last`, desc(ratingCount), o.name).limit(limit);
 }
 
 export async function orgBySlug(slug: string) {
@@ -48,13 +52,15 @@ export async function reviewsOf(orgId: string, limit = 20) {
 
 /**
  * Top printing businesses: jobs completed on Printopia in the last 180 days, then average rating, then number of
- * ratings. All three come from our own records; nothing is estimated.
+ * ratings. Only businesses with at least one job completed in that window are listed: a new business is never shown
+ * as a top performer. Pages show `recentJobs` (the figure it is ranked by). All from our own records.
  */
+export const TOP_WINDOW_DAYS = 180;
 export async function topPrinters(limit = 5) {
   const recentJobs = sql<number>`(select count(*)::int from bids b join opportunities op on op.id = b.opportunity_id
-    where b.org_id = "organizations"."id" and b.status = 'awarded' and op.completed_at > now() - interval '180 days')`;
-  return db.select({ org: o, recentJobs, ...reputationFields }).from(o).where(and(eq(o.kind, "printer"), active))
-    .orderBy(desc(recentJobs), sql`${ratingAvg} desc nulls last`, desc(ratingCount), desc(o.createdAt)).limit(limit);
+    where b.org_id = "organizations"."id" and b.status = 'awarded' and op.completed_at > now() - make_interval(days => ${TOP_WINDOW_DAYS}))`;
+  return db.select({ org: o, recentJobs, ...reputationFields }).from(o).where(and(eq(o.kind, "printer"), active, sql`${recentJobs} > 0`))
+    .orderBy(desc(recentJobs), sql`${ratingAvg} desc nulls last`, desc(ratingCount), o.name).limit(limit);
 }
 
 /** Organizations on a current paid plan, shown in a labelled "Featured" strip. Never mixed into the rankings. */
