@@ -7,6 +7,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "printopia",
   "workers_dev": true,
+  // Keep variables set in the Cloudflare dashboard (e.g. the LEGAL_* details) when deploying.
+  "keep_vars": true,
   "main": "custom-worker.ts",
   "compatibility_date": "2026-11-18",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -25,6 +27,8 @@
     // Temporary, while no real email can be sent: accounts can post without confirming their email. Set to "1"
     // (or remove) once email sending works.
     "REQUIRE_EMAIL_CONFIRMATION": "0"
+    // About / Terms / Privacy details: add when known, e.g. "LEGAL_ENTITY_NAME": "…", "LEGAL_CONTACT_EMAIL": "…",
+    // "LEGAL_POSTAL_ADDRESS": "…", and "LEGAL_PAGES_FINAL": "1" once a lawyer has reviewed the pages.
   },
   "observability": { "enabled": true }
 }

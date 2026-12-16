@@ -66,6 +66,7 @@ export function SignUpForm({ initialType }: { initialType?: string }) {
       </div>
       <Field label="Email" error={e.email}><input name="email" type="email" autoComplete="email" defaultValue={v?.email} required /></Field>
       <Field label="Password" error={e.password} hint="At least 10 characters."><input name="password" type="password" autoComplete="new-password" minLength={10} required /></Field>
+      <p className="muted small">By creating an account you agree to the <Link href="/terms" target="_blank">Terms of use</Link> and confirm you have read the <Link href="/privacy" target="_blank">Privacy policy</Link>.</p>
       <Submit>Create {ACCOUNT[kind].label.toLowerCase()} account</Submit>
       <p className="muted small">Already registered? <Link href="/sign-in">Sign in</Link></p>
     </form>

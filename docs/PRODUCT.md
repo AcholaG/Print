@@ -46,6 +46,6 @@ with Paystack and profile statistics, the IJ integration, and the Cloudflare Wor
 ## Still to do
 
 - Email (Resend) once the domain is ready; then REQUIRE_EMAIL_CONFIRMATION back to 1. Paystack key.
-- About, Terms and Privacy pages (need the business details; have them checked by a lawyer).
+- Legal: set LEGAL_ENTITY_NAME, LEGAL_CONTACT_EMAIL, LEGAL_POSTAL_ADDRESS once the company is registered; have /terms and /privacy reviewed by a lawyer, then LEGAL_PAGES_FINAL=1. Register with the ODPC if required.
 - The IJ side of the integration (in the IJ repository).
 - A real sending domain for email (Resend) and Printopia's own Paystack keys.
