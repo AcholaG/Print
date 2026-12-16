@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { canBid, canPost, canPublish, currencies, hasListings, OPPORTUNITY, productCategories, regions, type OpportunityKind } from "@/lib/accounts";
@@ -45,7 +45,7 @@ const postSchema = z.object({ kind: z.enum(["update", "portfolio", "announcement
 
 export async function createPost(_: FormState, form: FormData): Promise<FormState> {
   const s = await requireSession();
-  if (!canPublish(s.org.kind)) return { error: "Feed posts are for business accounts. You can like, comment and follow." };
+  if (!canPublish(s.org.kind)) return { error: "Feed posts are for business accounts. You can like and comment." };
   const v = values(form, ["kind", "body"]);
   const p = postSchema.safeParse(v);
   if (!p.success) return { errors: fieldErrors(p.error), values: v };
@@ -70,16 +70,6 @@ export async function addComment(form: FormData) {
   const body = String(form.get("body") ?? "").trim().slice(0, 1000);
   if (body) await db.insert(schema.postComments).values({ postId, orgId: s.org.id, userId: s.user.id, body });
   revalidatePath(back(form, "/feed"));
-}
-
-export async function toggleFollow(form: FormData) {
-  const s = await getSession();
-  if (!s) redirect("/sign-in");
-  const orgId = uuid.parse(form.get("orgId"));
-  if (orgId === s.org.id) return;
-  const removed = await db.delete(schema.follows).where(and(eq(schema.follows.followerOrgId, s.org.id), eq(schema.follows.followedOrgId, orgId))).returning();
-  if (!removed.length) await db.insert(schema.follows).values({ followerOrgId: s.org.id, followedOrgId: orgId }).onConflictDoNothing();
-  revalidatePath(back(form, "/companies"));
 }
 
 export async function toggleSave(form: FormData) {
@@ -181,6 +171,38 @@ export async function awardBid(form: FormData) {
   });
   revalidatePath(`/workspace/requests/${id}`);
   redirect(`/workspace/requests/${id}?awarded=1`);
+}
+
+/** The buyer confirms delivery. Only completed jobs count towards the business's record and can be reviewed. */
+export async function completeOpportunity(form: FormData) {
+  const s = await requireSession();
+  const id = uuid.parse(form.get("id"));
+  await db.update(schema.opportunities).set({ completedAt: new Date() })
+    .where(and(eq(schema.opportunities.id, id), eq(schema.opportunities.orgId, s.org.id), eq(schema.opportunities.status, "awarded"), isNull(schema.opportunities.completedAt)));
+  revalidatePath(`/workspace/requests/${id}`);
+  redirect(`/workspace/requests/${id}?completed=1#review`);
+}
+
+const reviewSchema = z.object({ rating: z.coerce.number().int().min(1, "Choose a rating.").max(5), body: z.string().trim().max(2000) });
+
+/** One review per completed job, by the buyer, of the business that was awarded it. A single statement does the checks. */
+export async function submitReview(_: FormState, form: FormData): Promise<FormState> {
+  const s = await requireSession();
+  const id = uuid.safeParse(form.get("id"));
+  const v = values(form, ["rating", "body"]);
+  const p = reviewSchema.safeParse({ ...v, rating: v.rating || 0 });
+  if (!id.success) return { error: "Unknown job." };
+  if (!p.success) return { errors: fieldErrors(p.error), values: v };
+  const rows = await db.execute(sql`
+    insert into reviews (opportunity_id, reviewer_org_id, reviewee_org_id, reviewer_user_id, rating, body)
+    select o.id, o.org_id, b.org_id, ${s.user.id}, ${p.data.rating}, ${p.data.body}
+    from opportunities o join bids b on b.id = o.awarded_bid_id
+    where o.id = ${id.data} and o.org_id = ${s.org.id} and o.status = 'awarded' and o.completed_at is not null
+    on conflict (opportunity_id) do nothing
+    returning reviewee_org_id`);
+  if (!rows.rows.length) return { error: "This job can't be reviewed: it isn't completed, or it already has a review." };
+  revalidatePath("/", "layout");
+  redirect(`/workspace/requests/${id.data}?reviewed=1`);
 }
 
 // ---- Products and messages -----------------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 "use client";
-import { useActionState } from "react";
-import { createOpportunity, createPost, createProduct, sendMessage, submitBid, updateProfile } from "@/app/actions/network";
+import { Fragment, useActionState } from "react";
+import { createOpportunity, createPost, createProduct, sendMessage, submitBid, submitReview, updateProfile } from "@/app/actions/network";
 import { currencies, OPPORTUNITY, POST_KINDS, productCategories, regions, type OpportunityKind } from "@/lib/accounts";
 import { Field, FormError, Submit } from "./Form";
 
@@ -112,6 +112,29 @@ export function MessageForm({ choices, to }: { choices: { id: string; name: stri
       </Field>
       <Field label="Message" error={e.body}><textarea name="body" rows={4} required defaultValue={state?.values?.body} /></Field>
       <Submit>Send message</Submit>
+    </form>
+  );
+}
+
+export function ReviewForm({ opportunityId, business }: { opportunityId: string; business: string }) {
+  const [state, action] = useActionState(submitReview, undefined);
+  const e = state?.errors ?? {};
+  const rating = state?.values?.rating ?? "";
+  return (
+    <form action={action} className="form ws-panel" id="review">
+      <h2>Rate {business}</h2>
+      <p className="muted small">Your rating and comment appear on their profile with your name and this job’s title. One review per job; it can’t be edited later.</p>
+      <FormError error={state?.error} />
+      <fieldset className="field" aria-describedby={e.rating ? "rating-error" : undefined}>
+        <legend>Rating</legend>
+        <div className="star-input">{[5, 4, 3, 2, 1].map((n) => (
+          <Fragment key={n}><input type="radio" id={`star-${n}`} name="rating" value={n} defaultChecked={rating === String(n)} required /><label htmlFor={`star-${n}`} title={`${n} out of 5`}>★<span className="vh">{n} out of 5</span></label></Fragment>
+        ))}</div>
+        {e.rating ? <small className="field-error" id="rating-error">{e.rating}</small> : null}
+      </fieldset>
+      <Field label="Comment (optional)" error={e.body}><textarea name="body" rows={4} maxLength={2000} defaultValue={state?.values?.body ?? ""} placeholder="Quality, delivery, communication…" /></Field>
+      <input type="hidden" name="id" value={opportunityId} />
+      <Submit>Publish review</Submit>
     </form>
   );
 }

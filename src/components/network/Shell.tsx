@@ -3,8 +3,8 @@ import { Suspense, type ReactNode } from "react";
 import { ArrowUpRight, BriefcaseBusiness, ChevronRight, Settings2 } from "lucide-react";
 import { Topbar } from "@/components/Topbar";
 import { Avatar } from "@/components/ui";
+import { logoUrl } from "@/lib/media-url";
 import { NavLinks, type NavItem } from "./NavLinks";
-import { FollowButton } from "./Buttons";
 import { ACCOUNT, OPPORTUNITY } from "@/lib/accounts";
 import { getSession } from "@/lib/auth";
 import { listOpen } from "@/lib/data/opportunities";
@@ -35,7 +35,7 @@ export async function Shell({ children }: { children: ReactNode }) {
         <aside className="sidebar">
           {s ? (
             <div className="mini-profile">
-              <Avatar name={s.org.name} kind={s.org.kind} />
+              <Avatar name={s.org.name} kind={s.org.kind} src={logoUrl(s.org.logoKey)} />
               <div className="grow"><b>{s.org.name}</b><span className="muted small">{ACCOUNT[s.org.kind].label}</span></div>
               <Link className="icon-btn" aria-label="Edit profile" href="/workspace/profile"><Settings2 size={17} /></Link>
             </div>
@@ -47,13 +47,13 @@ export async function Shell({ children }: { children: ReactNode }) {
           <div className="side-note"><b>East Africa, connected.</b><p>Printing, packaging, suppliers and procurement in one professional network.</p><span>Development preview</span></div>
         </aside>
         <main className="main">{children}</main>
-        <RightRail viewerOrgId={s?.org.id ?? null} signedIn={!!s} />
+        <RightRail viewerOrgId={s?.org.id ?? null} />
       </div>
     </>
   );
 }
 
-async function RightRail({ viewerOrgId, signedIn }: { viewerOrgId: string | null; signedIn: boolean }) {
+async function RightRail({ viewerOrgId }: { viewerOrgId: string | null }) {
   const [open, suggested] = await Promise.all([listOpen({ limit: 3 }), suggestedOrgs(viewerOrgId)]);
   return (
     <aside className="rightbar">
@@ -69,8 +69,7 @@ async function RightRail({ viewerOrgId, signedIn }: { viewerOrgId: string | null
           <h3>Discover companies</h3>
           {suggested.map(({ org }) => (
             <div className="suggestion" key={org.id}>
-              <Link className="suggestion-main" href={`/companies/${org.slug}`}><Avatar name={org.name} kind={org.kind} /><span><b>{org.name}</b><small>{ACCOUNT[org.kind].short} · {org.location.split(",")[0]}</small></span></Link>
-              {signedIn ? <FollowButton orgId={org.id} following={false} compact back="/" /> : null}
+              <Link className="suggestion-main" href={`/companies/${org.slug}`}><Avatar name={org.name} kind={org.kind} src={logoUrl(org.logoKey)} /><span><b>{org.name}</b><small>{ACCOUNT[org.kind].short} · {org.location.split(",")[0]}</small></span></Link>
             </div>
           ))}
           <Link className="text-btn" href="/companies">Explore directory <ArrowUpRight size={15} /></Link>

@@ -2,15 +2,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Building2, Globe, MapPin, MessageSquare, Phone } from "lucide-react";
-import { Avatar, Empty } from "@/components/ui";
+import { Avatar, Empty, Reputation } from "@/components/ui";
 import { OpportunityCard, PostCard } from "@/components/network/Cards";
-import { FollowButton } from "@/components/network/Buttons";
 import { ACCOUNT } from "@/lib/accounts";
 import { listPosts } from "@/lib/data/feed";
 import { listOpen } from "@/lib/data/opportunities";
 import { listProducts } from "@/lib/data/misc";
-import { orgBySlug } from "@/lib/data/orgs";
-import { plural } from "@/lib/format";
+import { orgBySlug, reviewsOf } from "@/lib/data/orgs";
+import { formatDate } from "@/lib/format";
+import { logoUrl } from "@/lib/media-url";
 import { viewerContext } from "@/lib/viewer";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -22,12 +22,13 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const row = await orgBySlug(slug);
   if (!row) notFound();
-  const { org, followers, awards } = row;
-  const { s, viewer, saved, following } = await viewerContext();
+  const { org, ...rep } = row;
+  const { s, viewer, saved } = await viewerContext();
   const back = `/companies/${org.slug}`;
-  const [posts, products, open] = await Promise.all([
+  const [posts, products, open, reviews] = await Promise.all([
     listPosts({ orgId: org.id, viewerUserId: s?.user.id, limit: 10 }), listProducts({ orgId: org.id }),
     listOpen({ limit: 50 }).then((rows) => rows.filter((r) => r.op.orgId === org.id)),
+    org.kind === "printer" || org.kind === "supplier" ? reviewsOf(org.id) : [],
   ]);
   return (
     <>
@@ -35,12 +36,13 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
       <article className="card portal">
         <div className="portal-cover"><Building2 size={84} /></div>
         <div className="portal-body">
-          <Avatar name={org.name} kind={org.kind} />
+          <Avatar name={org.name} kind={org.kind} src={logoUrl(org.logoKey)} />
           <h1 className="detail-title">{org.name}</h1>
           <p className="muted">{ACCOUNT[org.kind].label} · <MapPin size={14} /> {org.location}{org.source === "industrial_journal" ? " · Industrial Journal member" : ""}</p>
           {org.description ? <p className="pre">{org.description}</p> : null}
           <div className="chips">{org.services.map((x) => <span className="tag" key={x}>{x}</span>)}</div>
-          <p className="muted small">{plural(followers, "follower")}{awards ? ` · ${plural(awards, "contract")} won on Print` : ""} · {org.verifiedAt ? "Verified" : "Not verified yet"}</p>
+          {org.kind === "printer" || org.kind === "supplier" ? <Reputation {...rep} /> : null}
+          <p className="muted small">{org.verifiedAt ? `Business verified by Print on ${formatDate(org.verifiedAt)}` : "Business not verified yet"}</p>
           <p className="contact-line">
             {org.website ? <a href={org.website} rel="nofollow noopener" target="_blank"><Globe size={14} /> Website</a> : null}
             {org.phone ? <a href={`tel:${org.phone}`}><Phone size={14} /> {org.phone}</a> : null}
@@ -48,9 +50,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
           {viewer && viewer.orgId !== org.id ? (
             <div className="actions">
               <Link className="primary" href={`/messages?to=${org.id}`}>Message <MessageSquare size={17} /></Link>
-              <FollowButton orgId={org.id} following={following.has(org.id)} back={back} />
             </div>
-          ) : viewer ? <Link className="secondary fit" href="/workspace/profile">Edit your profile</Link> : <p className="muted small"><Link href="/sign-in">Sign in</Link> to message or follow.</p>}
+          ) : viewer ? <Link className="secondary fit" href="/workspace/profile">Edit your profile</Link> : <p className="muted small"><Link href="/sign-in">Sign in</Link> to message this business.</p>}
         </div>
       </article>
       {open.length ? <><h2 className="section-heading">Open opportunities</h2>{open.map((r) => <OpportunityCard key={r.op.id} row={r} viewer={viewer} saved={saved.has(r.op.id)} back={back} />)}</> : null}
@@ -58,6 +59,17 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
         <>
           <h2 className="section-heading">Products and services</h2>
           <div className="company-grid">{products.map(({ product: p }) => <article className="card product" key={p.id}><span className="tag">{p.category}</span><h3>{p.title}</h3><p>{p.description}</p></article>)}</div>
+        </>
+      ) : null}
+      {reviews.length ? (
+        <>
+          <h2 className="section-heading">Reviews</h2>
+          <section className="card side-card">{reviews.map(({ review: r, reviewer, job }) => (
+            <div className="review" key={r.id}>
+              <p><span className="stars" aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</span> <b>{reviewer.name}</b> <span className="muted small">· {job} · {formatDate(r.createdAt)}</span></p>
+              {r.body ? <p className="pre">{r.body}</p> : null}
+            </div>
+          ))}</section>
         </>
       ) : null}
       {org.kind !== "individual" ? <><h2 className="section-heading">Posts</h2>{posts.length ? posts.map((p) => <PostCard key={p.post.id} p={p} viewer={viewer} saved={saved.has(p.post.id)} back={back} />) : <Empty>No posts yet.</Empty>}</> : null}

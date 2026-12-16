@@ -27,7 +27,7 @@ export async function readSession() {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const [row] = await db
-    .select({ user: { id: schema.users.id, name: schema.users.name, email: schema.users.email, isAdmin: schema.users.isAdmin }, org: schema.organizations, role: schema.memberships.role })
+    .select({ user: { id: schema.users.id, name: schema.users.name, email: schema.users.email, isAdmin: schema.users.isAdmin, emailVerifiedAt: schema.users.emailVerifiedAt }, org: schema.organizations, role: schema.memberships.role })
     .from(schema.sessions)
     .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
     .innerJoin(schema.memberships, eq(schema.memberships.userId, schema.users.id))

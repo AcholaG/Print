@@ -2,6 +2,7 @@
 // Sample sign-ins are created only when SAMPLE_PASSWORD is set (10+ characters); their emails end in @sample.print.test.
 import { randomBytes, scrypt as scryptCb } from "node:crypto";
 import { promisify } from "node:util";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "../src/db/schema.ts";
@@ -38,7 +39,7 @@ for (const o of orgs) {
   ids[o.slug] = row.id;
   if (password && o.login) {
     const email = `${o.login}@sample.print.test`;
-    const [u] = await db.insert(schema.users).values({ email, name: `Sample ${o.login}`, passwordHash: await hash(password) })
+    const [u] = await db.insert(schema.users).values({ email, name: `Sample ${o.login}`, passwordHash: await hash(password), emailVerifiedAt: new Date() })
       .onConflictDoNothing().returning({ id: schema.users.id });
     if (u) await db.insert(schema.memberships).values({ orgId: row.id, userId: u.id, role: "owner" }).onConflictDoNothing();
   }
@@ -64,6 +65,17 @@ if (!existing.length) {
     { opportunityId: supply, orgId: ids["highland-board-and-paper"], amountMinor: 131_500_000, currency: "KES", leadTimeDays: 2, details: "Cut to size at no extra charge." },
     { opportunityId: book, orgId: ids["lakeview-press"], amountMinor: 13_800_000, currency: "KES", leadTimeDays: 10, details: "80 gsm bond interior, 250 gsm matt laminated cover." },
   ]);
+  // Two finished jobs with fictional reviews, so the reputation display has something to show.
+  const done = [
+    { buyer: "sample-author", printer: "lakeview-press", title: "Event programmes, 300 copies", amount: 4_500_000, rating: 5, body: "Clear proofs and delivered a day early." },
+    { buyer: "eastland-retail-group", printer: "precision-print-studio", title: "Shelf wobblers for a promotion", amount: 18_000_000, rating: 4, body: "Good finish; one carton arrived late." },
+  ];
+  for (const d of done) {
+    const [op] = await db.insert(schema.opportunities).values({ orgId: ids[d.buyer], kind: "print_job", title: d.title, specifications: "Completed sample job.", quantity: "As agreed", location: "Nairobi, Kenya", currency: "KES", closesOn: day(-30), status: "awarded", completedAt: new Date(Date.now() - 10 * 86400000) }).returning({ id: schema.opportunities.id });
+    const [bid] = await db.insert(schema.bids).values({ opportunityId: op.id, orgId: ids[d.printer], amountMinor: d.amount, currency: "KES", leadTimeDays: 7, details: "Sample quotation.", status: "awarded" }).returning({ id: schema.bids.id });
+    await db.update(schema.opportunities).set({ awardedBidId: bid.id }).where(eq(schema.opportunities.id, op.id));
+    await db.insert(schema.reviews).values({ opportunityId: op.id, reviewerOrgId: ids[d.buyer], revieweeOrgId: ids[d.printer], rating: d.rating, body: d.body });
+  }
   await db.insert(schema.products).values([
     { orgId: ids["regional-paper-supply"], title: "Coated art paper", category: "Paper & substrates", description: "Wholesale sheets in multiple weights." },
     { orgId: ids["press-equipment-east-africa"], title: "Press maintenance contracts", category: "Technical services", description: "Preventive servicing, spare parts and installation." },

@@ -6,7 +6,7 @@ export const ACCOUNT: Record<OrgKind, { label: string; plural: string; short: st
   printer: { label: "Printing business", plural: "Printing businesses", short: "Printer", portal: "Business workspace", blurb: "Show your work, quote for print jobs and tenders, subcontract, and source supplies." },
   supplier: { label: "Supplier", plural: "Suppliers", short: "Supplier", portal: "Supplier workspace", blurb: "List paper, inks, machinery and services, and quote for printers’ supply requests." },
   corporate: { label: "Corporate client", plural: "Corporate clients", short: "Corporate", portal: "Procurement workspace", blurb: "Companies and institutions: post tenders and print jobs, compare bids and award." },
-  individual: { label: "Individual client", plural: "Individual clients", short: "Client", portal: "My print jobs", blurb: "Post a print job, get quotations from printers, and follow businesses on the feed." },
+  individual: { label: "Individual client", plural: "Individual clients", short: "Client", portal: "My print jobs", blurb: "Post a print job, get quotations from printers, then rate the printer when the job is done." },
 };
 
 export const OPPORTUNITY: Record<OpportunityKind, { label: string; plural: string; path: string; param: string; bidders: OrgKind; bidLabel: string }> = {
@@ -28,7 +28,7 @@ export const CAN_POST: Record<OrgKind, OpportunityKind[]> = {
 export const canPost = (org: OrgKind, kind: OpportunityKind) => CAN_POST[org].includes(kind);
 /** Who may quote: printers on jobs, tenders and trade printing; suppliers on supply requests. */
 export const canBid = (org: OrgKind, kind: OpportunityKind) => OPPORTUNITY[kind].bidders === org;
-/** Feed posts are for businesses; individual clients like, comment and follow. */
+/** Feed posts are for businesses; individual clients like and comment. */
 export const canPublish = (org: OrgKind) => org !== "individual";
 export const hasListings = (org: OrgKind) => org === "printer" || org === "supplier";
 export const isBusiness = (org: OrgKind) => org === "printer" || org === "supplier";

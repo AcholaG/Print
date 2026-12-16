@@ -5,7 +5,7 @@ import { requireSession } from "@/lib/auth";
 import { listPosts } from "@/lib/data/feed";
 import { listProducts } from "@/lib/data/misc";
 import { bidsBy, isOpen, matchedFor, postedBy } from "@/lib/data/opportunities";
-import { followingIds } from "@/lib/data/orgs";
+import { orgBySlug } from "@/lib/data/orgs";
 import { formatDate, plural, today } from "@/lib/format";
 
 /** Workspace overview: the Industrial Journal dashboard template, shaped for each account type. */
@@ -14,9 +14,9 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const kind = s.org.kind;
   const bidKinds = opportunityKinds.filter((k) => OPPORTUNITY[k].bidders === kind);
-  const [posted, sent, matched, following, posts, products] = await Promise.all([
+  const [posted, sent, matched, me, posts, products] = await Promise.all([
     CAN_POST[kind].length ? postedBy(s.org.id) : [], bidKinds.length ? bidsBy(s.org.id) : [], matchedFor(s.org.id, bidKinds, 6),
-    followingIds(s.org.id), canPublish(kind) ? listPosts({ orgId: s.org.id, limit: 50 }) : [], hasListings(kind) ? listProducts({ orgId: s.org.id }) : [],
+    orgBySlug(s.org.slug), canPublish(kind) ? listPosts({ orgId: s.org.id, limit: 50 }) : [], hasListings(kind) ? listProducts({ orgId: s.org.id }) : [],
   ]);
   const openPosted = posted.filter((p) => isOpen(p.op) || p.op.status === "closed");
   const received = openPosted.reduce((n, p) => n + p.bids, 0);
@@ -32,11 +32,14 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   if (closing.length) attention.push({ text: `${plural(closing.length, "request")} closing within three days`, area: "Deadline", href: "/workspace/requests" });
   const soon = matched.filter((m) => m.op.closesOn <= in3);
   if (soon.length) attention.push({ text: `${plural(soon.length, "opportunity", "opportunities")} you could ${kind === "supplier" ? "quote" : "bid"} on close within three days`, area: "Win work", href: `/opportunities/${soon[0].op.id}` });
+  for (const p of posted.filter((p) => p.op.status === "awarded" && !p.op.completedAt)) attention.push({ text: `Mark “${p.op.title}” completed when the work is delivered`, area: "Delivery", href: `/workspace/requests/${p.op.id}` });
+  for (const p of posted.filter((p) => p.op.completedAt && !p.reviewed)) attention.push({ text: `Rate the business that delivered “${p.op.title}”`, area: "Review", href: `/workspace/requests/${p.op.id}#review`, warn: true });
+  if (!s.user.emailVerifiedAt) attention.push({ text: "Confirm your email address to post and bid", area: "Account", href: "/workspace/account", warn: true });
   if (!profileDone) attention.push({ text: "Complete your profile so others know who you are", area: "Profile", href: "/workspace/profile" });
 
   const steps = [
     { done: profileDone, text: kind === "individual" ? "Add a short description" : "Describe your business and services", href: "/workspace/profile" },
-    { done: following.size >= 3, text: "Follow three businesses", href: "/companies" },
+    { done: !!s.user.emailVerifiedAt, text: "Confirm your email address", href: "/workspace/account" },
     ...(canPublish(kind) ? [{ done: posts.length > 0, text: kind === "corporate" ? "Introduce your organization on the feed" : "Post your work or capacity on the feed", href: "/workspace/posts/new" }] : []),
     ...(CAN_POST[kind].length ? [{ done: posted.length > 0, text: `Post your first ${OPPORTUNITY[CAN_POST[kind][0]].label.toLowerCase()}`, href: "/workspace/requests/new" }] : []),
     ...(bidKinds.length ? [{ done: sent.length > 0, text: `Send your first ${kind === "supplier" ? "quotation" : "bid or quotation"}`, href: kind === "supplier" ? "/suppliers?tab=requests" : "/jobs" }] : []),
@@ -49,11 +52,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
     ...(bidKinds.length ? [
       { label: "Opportunities for you", value: matched.length, sub: "open, not yet answered", href: kind === "supplier" ? "/suppliers?tab=requests" : "/jobs" },
       { label: "Bids in play", value: live, sub: "awaiting a decision", href: "/workspace/quotes" },
-      { label: "Contracts won", value: won, sub: "on Print", href: "/workspace/quotes" },
+      { label: "Jobs completed", value: me?.jobs ?? 0, sub: `${plural(won, "contract")} won`, href: "/workspace/quotes" },
+      { label: "Rating", value: me?.ratings ? `★ ${me.rating?.toFixed(1)}` : "—", sub: me?.ratings ? `${plural(me.ratings, "rating")} from ${plural(me.raters, "client")}` : "no ratings yet", href: `/companies/${s.org.slug}` },
     ] : []),
     ...(hasListings(kind) ? [{ label: "Listings", value: products.length, sub: "products and services", href: "/workspace/listings" }] : []),
     ...(canPublish(kind) ? [{ label: "Posts", value: posts.length, sub: "on the feed", href: `/companies/${s.org.slug}` }] : []),
-    { label: "Following", value: following.size, sub: "businesses", href: "/companies" },
   ].slice(0, 6);
 
   const create = CAN_POST[kind];
@@ -107,7 +110,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           {CAN_POST[kind].length ? (
             <article className="ws-panel">
               <h2>{kind === "individual" ? "Your print jobs" : "Your requests"}</h2>
-              {posted.length ? <ul className="ws-list">{posted.slice(0, 5).map(({ op, bids }) => <li key={op.id}><Link href={`/workspace/requests/${op.id}`}>{op.title}</Link><span className="muted">{OPPORTUNITY[op.kind].label} · {plural(bids, "quotation")} · {op.status === "awarded" ? "awarded" : isOpen(op) ? `closes ${formatDate(op.closesOn)}` : "closed"}</span></li>)}</ul>
+              {posted.length ? <ul className="ws-list">{posted.slice(0, 5).map(({ op, bids }) => <li key={op.id}><Link href={`/workspace/requests/${op.id}`}>{op.title}</Link><span className="muted">{OPPORTUNITY[op.kind].label} · {plural(bids, "quotation")} · {op.completedAt ? "completed" : op.status === "awarded" ? "awarded" : isOpen(op) ? `closes ${formatDate(op.closesOn)}` : "closed"}</span></li>)}</ul>
                 : <p className="muted">Nothing posted yet. <Link href="/workspace/requests/new">Post your first</Link>: describe it once and compare quotations side by side.</p>}
             </article>
           ) : null}

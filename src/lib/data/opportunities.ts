@@ -1,17 +1,20 @@
 import "server-only";
-import { and, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { OpportunityKind } from "@/lib/accounts";
 import { today } from "@/lib/format";
 
 const op = schema.opportunities;
 const org = schema.organizations;
+const reviewed = sql<boolean>`exists (select 1 from reviews r where r.opportunity_id = "opportunities"."id")`;
+/** Visible on the public network: not hidden by moderation, owner not suspended. */
+const visible = and(isNull(op.hiddenAt), isNull(org.suspendedAt));
 const bidCount = sql<number>`(select count(*)::int from bids b where b.opportunity_id = "opportunities"."id" and b.status <> 'withdrawn')`;
 
 /** Open opportunities whose closing date has not passed. */
 export async function listOpen({ kinds, q, region, limit = 50 }: { kinds?: OpportunityKind[]; q?: string; region?: string; limit?: number }) {
   const where = and(
-    eq(op.status, "open"), gte(op.closesOn, today()),
+    eq(op.status, "open"), gte(op.closesOn, today()), visible,
     kinds ? inArray(op.kind, kinds) : undefined,
     region ? eq(op.location, region) : undefined,
     q ? or(ilike(op.title, `%${q}%`), ilike(op.specifications, `%${q}%`), ilike(org.name, `%${q}%`)) : undefined,
@@ -30,7 +33,7 @@ export async function opportunity(id: string) {
 export const isOpen = (o: { status: string; closesOn: string }) => o.status === "open" && o.closesOn >= today();
 
 export async function postedBy(orgId: string) {
-  return db.select({ op, bids: bidCount }).from(op).where(eq(op.orgId, orgId)).orderBy(desc(op.createdAt));
+  return db.select({ op, bids: bidCount, reviewed }).from(op).where(eq(op.orgId, orgId)).orderBy(desc(op.createdAt));
 }
 
 /** All bids on an opportunity: only ever called for its owner. */
@@ -47,7 +50,7 @@ export async function ownBid(opportunityId: string, orgId: string) {
 }
 
 export async function bidsBy(orgId: string) {
-  return db.select({ bid: schema.bids, op: { id: op.id, title: op.title, kind: op.kind, status: op.status, closesOn: op.closesOn }, owner: { name: org.name, slug: org.slug } })
+  return db.select({ bid: schema.bids, op: { id: op.id, title: op.title, kind: op.kind, status: op.status, closesOn: op.closesOn, completedAt: op.completedAt }, owner: { name: org.name, slug: org.slug } })
     .from(schema.bids).innerJoin(op, eq(op.id, schema.bids.opportunityId)).innerJoin(org, eq(org.id, op.orgId))
     .where(eq(schema.bids.orgId, orgId)).orderBy(desc(schema.bids.createdAt));
 }
@@ -56,7 +59,13 @@ export async function bidsBy(orgId: string) {
 export async function matchedFor(orgId: string, kinds: OpportunityKind[], limit = 5) {
   if (!kinds.length) return [];
   return db.select({ op, owner: { name: org.name, slug: org.slug } }).from(op).innerJoin(org, eq(org.id, op.orgId))
-    .where(and(eq(op.status, "open"), gte(op.closesOn, today()), inArray(op.kind, kinds), sql`${op.orgId} <> ${orgId}`,
+    .where(and(eq(op.status, "open"), gte(op.closesOn, today()), visible, inArray(op.kind, kinds), sql`${op.orgId} <> ${orgId}`,
       sql`not exists (select 1 from bids b where b.opportunity_id = "opportunities"."id" and b.org_id = ${orgId})`))
     .orderBy(op.closesOn).limit(limit);
+}
+
+/** The review left on a completed opportunity, if any. */
+export async function reviewFor(opportunityId: string) {
+  const [row] = await db.select().from(schema.reviews).where(eq(schema.reviews.opportunityId, opportunityId)).limit(1);
+  return row ?? null;
 }
