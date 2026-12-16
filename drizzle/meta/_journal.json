@@ -29,6 +29,13 @@
       "when": 1797419970962,
       "tag": "0003_one_org_per_user",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797420103074,
+      "tag": "0004_settings",
+      "breakpoints": true
     }
   ]
 }

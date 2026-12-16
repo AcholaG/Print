@@ -1,6 +1,6 @@
 "use client";
 import { Fragment, useActionState } from "react";
-import { createOpportunity, createPost, createProduct, sendMessage, submitBid, submitReview, updateProfile } from "@/app/actions/network";
+import { createOpportunity, createPost, createProduct, sendMessage, submitBid, submitReview, updateLogo, updateProfile } from "@/app/actions/network";
 import { currencies, OPPORTUNITY, POST_KINDS, productCategories, regions, type OpportunityKind } from "@/lib/accounts";
 import { Field, FormError, Submit } from "./Form";
 
@@ -26,7 +26,7 @@ export function ProfileForm({ org, individual }: { org: Org; individual: boolean
   );
 }
 
-export function PostForm({ kind }: { kind: string }) {
+export function PostForm({ kind, maxPhotos }: { kind: string; maxPhotos: number }) {
   const [state, action] = useActionState(createPost, undefined);
   const e = state?.errors ?? {};
   return (
@@ -34,7 +34,7 @@ export function PostForm({ kind }: { kind: string }) {
       <FormError error={state?.error} />
       <Field label="Post type" error={e.kind}><select name="kind" defaultValue={state?.values?.kind ?? kind}>{Object.entries(POST_KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
       <Field label="Content" error={e.body}><textarea name="body" rows={6} maxLength={3000} defaultValue={state?.values?.body} placeholder="Share finished work, new equipment, spare capacity or industry news…" required /></Field>
-      <p className="muted small">Photo uploads come next, with media storage.</p>
+      <Field label="Photos (optional)" error={e.photos} hint={`Up to ${maxPhotos} JPEG, PNG or WebP images, 4 MB each.`}><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple /></Field>
       <Submit>Publish post</Submit>
     </form>
   );
@@ -135,6 +135,21 @@ export function ReviewForm({ opportunityId, business }: { opportunityId: string;
       <Field label="Comment (optional)" error={e.body}><textarea name="body" rows={4} maxLength={2000} defaultValue={state?.values?.body ?? ""} placeholder="Quality, delivery, communication…" /></Field>
       <input type="hidden" name="id" value={opportunityId} />
       <Submit>Publish review</Submit>
+    </form>
+  );
+}
+
+export function LogoForm({ logo }: { logo: string | null }) {
+  const [state, action] = useActionState(updateLogo, undefined);
+  return (
+    <form action={action} className="form ws-panel">
+      <h2>Logo</h2>
+      {state?.values?.saved ? <p className="notice ok" role="status">Logo updated.</p> : null}
+      <FormError error={state?.error} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {logo ? <img src={logo} alt="Current logo" width={88} height={88} className="logo-preview" /> : null}
+      <Field label="Upload a logo" error={state?.errors?.logo} hint="Square JPEG, PNG or WebP, up to 4 MB."><input name="logo" type="file" accept="image/jpeg,image/png,image/webp" /></Field>
+      <div className="inline-actions"><Submit>Upload logo</Submit>{logo ? <button className="secondary" name="remove" value="1">Remove logo</button> : null}</div>
     </form>
   );
 }

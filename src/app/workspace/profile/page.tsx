@@ -1,4 +1,5 @@
-import { ProfileForm } from "@/components/forms/WorkForms";
+import { LogoForm, ProfileForm } from "@/components/forms/WorkForms";
+import { logoUrl } from "@/lib/media-url";
 import { PageHead } from "@/components/workspace/PageHead";
 import { requireSession } from "@/lib/auth";
 
@@ -9,6 +10,7 @@ export default async function ProfilePage() {
     <>
       <PageHead title={individual ? "Your profile" : "Profile"} intro={individual ? "What businesses see when you post a job or message them." : "Your public profile in the directory and on the feed."} />
       <ProfileForm individual={individual} org={{ name: s.org.name, location: s.org.location, description: s.org.description, services: s.org.services, website: s.org.website, phone: s.org.phone }} />
+      {s.role !== "member" ? <LogoForm logo={logoUrl(s.org.logoKey)} /> : null}
     </>
   );
 }

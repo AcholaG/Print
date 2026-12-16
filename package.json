@@ -16,6 +16,7 @@
     "db:sample": "tsx --env-file-if-exists=.env.local scripts/sample-data.mts"
   },
   "dependencies": {
+    "@opennextjs/cloudflare": "^1.21.0",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^0.468.0",
     "next": "^16.0.0",
@@ -34,6 +35,7 @@
     "eslint": "^9.0.0",
     "eslint-config-next": "^16.0.0",
     "tsx": "^4.23.16",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "wrangler": "^4.174.0"
   }
 }

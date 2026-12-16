@@ -7,7 +7,7 @@ import { ACCOUNT, OPPORTUNITY, POST_KINDS, type OrgKind } from "@/lib/accounts";
 import { formatDate, money, plural, timeAgo } from "@/lib/format";
 import type { FeedPost } from "@/lib/data/feed";
 import type { Reputation as Rep } from "@/lib/data/orgs";
-import { logoUrl } from "@/lib/media-url";
+import { logoUrl, mediaUrl } from "@/lib/media-url";
 
 type Viewer = { orgId: string; kind: OrgKind } | null;
 
@@ -15,12 +15,19 @@ export function PostCard({ p, viewer, saved, back }: { p: FeedPost; viewer: View
   return (
     <article className="card post">
       <div className="post-head">
-        <Avatar name={p.author.name} kind={p.author.kind} />
+        <Avatar name={p.author.name} kind={p.author.kind} src={logoUrl(p.author.logoKey)} />
         <div className="grow"><Link className="plain-link strong" href={`/companies/${p.author.slug}`}>{p.author.name}</Link><div className="muted small">{ACCOUNT[p.author.kind].short} · {p.author.location} · {timeAgo(p.post.createdAt)}</div></div>
         <span className="tag">{POST_KINDS[p.post.kind]}</span>
       </div>
       <p className="post-body">{p.post.body}</p>
-      {p.post.kind === "portfolio" ? <div className="portfolio-art" aria-hidden="true"><div className="art-box one" /><div className="art-box two" /><div className="art-box three" /><span>Portfolio · photos come with media storage</span></div> : null}
+      {p.post.imageKeys.length ? (
+        <div className={`post-photos n${Math.min(p.post.imageKeys.length, 4)}`}>
+          {p.post.imageKeys.slice(0, 4).map((k, i) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <a key={k} href={mediaUrl(k)!} target="_blank" rel="noopener"><img src={mediaUrl(k)!} alt={`Photo ${i + 1} of ${p.post.imageKeys.length} from ${p.author.name}`} loading="lazy" />{i === 3 && p.post.imageKeys.length > 4 ? <span className="more">+{p.post.imageKeys.length - 4}</span> : null}</a>
+          ))}
+        </div>
+      ) : null}
       <div className="split small muted"><span>{plural(p.reactions, "reaction")}</span><span>{plural(p.comments.length, "comment")}</span></div>
       {viewer ? (
         <div className="post-actions">

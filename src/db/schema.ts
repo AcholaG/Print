@@ -277,3 +277,11 @@ export const integrationNonces = pgTable("integration_nonces", {
   nonce: text("nonce").primaryKey(),
   createdAt: created(),
 });
+
+// Small admin-editable settings (e.g. plan_prices). Values are JSON.
+export const settings = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

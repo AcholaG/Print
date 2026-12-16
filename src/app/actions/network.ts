@@ -9,6 +9,8 @@ import { getSession, requireSession, type Session } from "@/lib/auth";
 import { onAwarded, onBidSubmitted, onCompleted } from "@/lib/integrations/events";
 import { notifyAward, notifyMessage, notifyNewBid, notifyReview } from "@/lib/notify";
 import { today } from "@/lib/format";
+import { filesFrom, ImageError, removeImages, saveImage, saveImages } from "@/lib/media";
+import { currentPlan } from "@/lib/plans";
 import { fieldErrors, toMinor, values, type FormState } from "@/lib/forms";
 
 const uuid = z.string().uuid();
@@ -49,6 +51,28 @@ export async function updateProfile(_: FormState, form: FormData): Promise<FormS
   redirect("/workspace?saved=profile");
 }
 
+/** Upload or remove the organization's logo (owner or admin). */
+export async function updateLogo(_: FormState, form: FormData): Promise<FormState> {
+  const s = await requireSession();
+  if (s.role === "member") return { error: "Only an owner or admin can change the logo." };
+  const old = s.org.logoKey;
+  if (form.get("remove") === "1") {
+    await db.update(schema.organizations).set({ logoKey: null, updatedAt: new Date() }).where(eq(schema.organizations.id, s.org.id));
+  } else {
+    const [file] = filesFrom(form, "logo");
+    if (!file) return { errors: { logo: "Choose an image." } };
+    let key: string;
+    try { key = await saveImage(file, "logos"); } catch (e) {
+      if (e instanceof ImageError) return { errors: { logo: e.message } };
+      throw e;
+    }
+    await db.update(schema.organizations).set({ logoKey: key, updatedAt: new Date() }).where(eq(schema.organizations.id, s.org.id));
+  }
+  if (old) await removeImages([old]);
+  revalidatePath("/", "layout");
+  return { values: { saved: "1" } };
+}
+
 // ---- Feed ------------------------------------------------------------------------------------------------------
 const postSchema = z.object({ kind: z.enum(["update", "portfolio", "announcement"]), body: z.string().trim().min(1, "Write something.").max(3000) });
 
@@ -60,7 +84,15 @@ export async function createPost(_: FormState, form: FormData): Promise<FormStat
   const v = values(form, ["kind", "body"]);
   const p = postSchema.safeParse(v);
   if (!p.success) return { errors: fieldErrors(p.error), values: v };
-  await db.insert(schema.posts).values({ orgId: s.org.id, authorUserId: s.user.id, kind: p.data.kind, body: p.data.body });
+  const files = filesFrom(form, "photos");
+  const limit = currentPlan(s.org).photosPerPost;
+  if (files.length > limit) return { errors: { photos: `Up to ${limit} photos per post on your plan.` }, values: v };
+  let imageKeys: string[] = [];
+  try { imageKeys = await saveImages(files, "posts"); } catch (e) {
+    if (e instanceof ImageError) return { errors: { photos: e.message }, values: v };
+    throw e;
+  }
+  await db.insert(schema.posts).values({ orgId: s.org.id, authorUserId: s.user.id, kind: p.data.kind, body: p.data.body, imageKeys });
   revalidatePath("/feed");
   redirect("/feed");
 }

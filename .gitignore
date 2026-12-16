@@ -8,3 +8,10 @@ next-env.d.ts
 !.env.example
 .DS_Store
 npm-debug.log*
+
+# Local image uploads (development)
+.uploads/
+# Cloudflare build output
+.open-next/
+.wrangler/
+.dev.vars

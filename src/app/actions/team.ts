@@ -9,6 +9,7 @@ import { hashPassword } from "@/lib/auth/password";
 import { createSession } from "@/lib/auth/session";
 import { hashToken } from "@/lib/auth/token";
 import { fieldErrors, type FormState } from "@/lib/forms";
+import { currentPlan } from "@/lib/plans";
 import { canManage, createInvitation } from "@/lib/team";
 
 const inviteSchema = z.object({
@@ -25,6 +26,9 @@ export async function inviteMember(_: FormState, form: FormData): Promise<FormSt
   const p = inviteSchema.safeParse(v);
   if (!p.success) return { errors: fieldErrors(p.error), values: v };
   const [existing] = await db.select({ x: sql`1` }).from(schema.users).where(sql`lower(${schema.users.email}) = ${p.data.email}`).limit(1);
+  const seats = currentPlan(s.org).teamSeats;
+  const [{ used }] = (await db.execute(sql`select (select count(*) from memberships where org_id = ${s.org.id}) + (select count(*) from invitations where org_id = ${s.org.id} and accepted_at is null and expires_at > now() and lower(email) <> ${p.data.email}) as used`)).rows as { used: string }[];
+  if (Number(used) >= seats) return { error: `Your plan includes ${seats} team members (including pending invitations). A paid plan adds more; see Plan.` , values: v };
   if (existing) return { errors: { email: "This email already has a login on Print. Each login belongs to one organization, so ask them to use another address." }, values: v };
   try { await createInvitation(s, p.data.email, p.data.role); } catch { return { error: "We couldn't send the invitation email. Try again shortly." } }
   revalidatePath("/workspace/team");
