@@ -15,9 +15,10 @@
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.mts",
     "db:sample": "tsx --env-file-if-exists=.env.local scripts/sample-data.mts",
     "admin:grant": "tsx --env-file-if-exists=.env.local scripts/admin-grant.mts",
-    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
+    "preview": "npm run build:worker && wrangler dev",
+    "deploy": "npm run build:worker && wrangler deploy",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "build:worker": "opennextjs-cloudflare build && node scripts/embed-assets.mjs"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.21.0",
@@ -31,6 +32,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.0.0",

@@ -26,9 +26,9 @@ Run `npm run typecheck`, `npm run lint` and `npm run build` before a release. Af
 ## Deploying (Cloudflare Workers + Neon)
 
 Same setup as Industrial Journal and DGL: OpenNext on Cloudflare Workers (`wrangler.jsonc`, `open-next.config.ts`,
-`custom-worker.ts`), PostgreSQL on Neon, images in the R2 bucket `print-platform-media`.
+`custom-worker.ts`), PostgreSQL on Neon, images in the R2 bucket `print-media`.
 
-1. `npx wrangler r2 bucket create print-platform-media`
+1. `npx wrangler r2 bucket create print-media`
 2. Run the migrations against Neon: `DATABASE_URL=<neon url> npm run db:migrate`
 3. Secrets: `npx wrangler secret put DATABASE_URL` (Neon, pooled is fine), `CRON_SECRET` (32+ chars), and when ready
    `RESEND_API_KEY`, `PAYSTACK_SECRET_KEY`, `IJ_SHARED_SECRET`. Set `APP_URL`, `EMAIL_FROM` and `IJ_EVENTS_URL` in `vars`.
