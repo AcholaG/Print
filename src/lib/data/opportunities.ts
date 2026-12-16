@@ -25,7 +25,7 @@ export async function listOpen({ kinds, q, region, limit = 50 }: { kinds?: Oppor
 
 export async function opportunity(id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const [row] = await db.select({ op, owner: { id: org.id, name: org.name, slug: org.slug, kind: org.kind, source: org.source } })
+  const [row] = await db.select({ op, owner: { id: org.id, name: org.name, slug: org.slug, kind: org.kind, source: org.source, suspendedAt: org.suspendedAt } })
     .from(op).innerJoin(org, eq(org.id, op.orgId)).where(eq(op.id, id)).limit(1);
   return row ?? null;
 }

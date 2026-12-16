@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Building2, Globe, MapPin, MessageSquare, Phone } from "lucide-react";
-import { Avatar, Empty, Reputation } from "@/components/ui";
+import { Avatar, Empty, Notice, Reputation } from "@/components/ui";
+import { ReportButton } from "@/components/network/Buttons";
 import { OpportunityCard, PostCard } from "@/components/network/Cards";
 import { ACCOUNT } from "@/lib/accounts";
 import { listPosts } from "@/lib/data/feed";
@@ -18,12 +19,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return row ? { title: `${row.org.name} | Print`, description: row.org.description.slice(0, 160), robots: row.org.kind === "individual" ? { index: false } : undefined } : {};
 }
 
-export default async function CompanyPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export default async function CompanyPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ reported?: string }> }) {
+  const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const row = await orgBySlug(slug);
   if (!row) notFound();
   const { org, ...rep } = row;
   const { s, viewer, saved } = await viewerContext();
+  if (org.suspendedAt && s?.org.id !== org.id && !s?.user.isAdmin) notFound();
   const back = `/companies/${org.slug}`;
   const [posts, products, open, reviews] = await Promise.all([
     listPosts({ orgId: org.id, viewerUserId: s?.user.id, limit: 10 }), listProducts({ orgId: org.id }),
@@ -32,6 +34,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
   ]);
   return (
     <>
+      {sp.reported ? <Notice>Thank you. Print staff will review your report.</Notice> : null}
+      {org.suspendedAt ? <Notice tone="warn">This account is suspended and hidden from the network.</Notice> : null}
       <p className="crumbs"><Link href="/companies">Company directory</Link> / {org.name}</p>
       <article className="card portal">
         <div className="portal-cover"><Building2 size={84} /></div>
@@ -50,6 +54,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
           {viewer && viewer.orgId !== org.id ? (
             <div className="actions">
               <Link className="primary" href={`/messages?to=${org.id}`}>Message <MessageSquare size={17} /></Link>
+              <ReportButton type="organization" id={org.id} back={back} />
             </div>
           ) : viewer ? <Link className="secondary fit" href="/workspace/profile">Edit your profile</Link> : <p className="muted small"><Link href="/sign-in">Sign in</Link> to message this business.</p>}
         </div>
@@ -68,6 +73,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
             <div className="review" key={r.id}>
               <p><span className="stars" aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</span> <b>{reviewer.name}</b> <span className="muted small">· {job} · {formatDate(r.createdAt)}</span></p>
               {r.body ? <p className="pre">{r.body}</p> : null}
+              {viewer && viewer.orgId === org.id ? <ReportButton type="review" id={r.id} back={back} /> : null}
             </div>
           ))}</section>
         </>

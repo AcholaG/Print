@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { readSession } from "./session";
 import type { OrgKind } from "@/lib/accounts";
 
@@ -19,5 +19,12 @@ export async function requireSession(): Promise<Session> {
 export async function requireKind(...kinds: OrgKind[]): Promise<Session> {
   const s = await requireSession();
   if (!kinds.includes(s.org.kind)) redirect("/workspace");
+  return s;
+}
+
+/** Print staff only (users.is_admin, granted with `npm run admin:grant -- <email>`). Everyone else gets a 404. */
+export async function requireAdmin(): Promise<Session> {
+  const s = await requireSession();
+  if (!s.user.isAdmin) notFound();
   return s;
 }

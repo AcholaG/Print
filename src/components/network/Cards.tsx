@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronRight, Layers, MessageCircle, Send, ThumbsUp } from "lucide-react";
 import { Avatar, Reputation } from "@/components/ui";
-import { SaveButton } from "./Buttons";
+import { ReportButton, SaveButton } from "./Buttons";
 import { addComment, toggleReaction } from "@/app/actions/network";
 import { ACCOUNT, OPPORTUNITY, POST_KINDS, type OrgKind } from "@/lib/accounts";
 import { formatDate, money, plural, timeAgo } from "@/lib/format";
@@ -34,6 +34,7 @@ export function PostCard({ p, viewer, saved, back }: { p: FeedPost; viewer: View
           <form action={toggleReaction}><input type="hidden" name="postId" value={p.post.id} /><input type="hidden" name="back" value={back} /><button className={p.liked ? "active-text" : ""} aria-pressed={p.liked}><ThumbsUp size={17} /> Like</button></form>
           <a href={`#c-${p.post.id}`}><MessageCircle size={17} /> Comment</a>
           <SaveButton type="post" id={p.post.id} saved={saved} back={back} label />
+          {viewer.orgId !== p.author.id ? <ReportButton type="post" id={p.post.id} back={back} /> : null}
         </div>
       ) : <p className="muted small"><Link href="/sign-in">Sign in</Link> to like, comment or save.</p>}
       {p.comments.length || viewer ? (

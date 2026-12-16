@@ -92,3 +92,5 @@
   .ws-side-nav{display:none;padding:0 14px 16px}.ws-menu-check:checked~.ws-side-nav{display:block}
 }
 @media(max-width:560px){.ws-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ws-modules{grid-template-columns:1fr}.ws-kpis b{font-size:25px}.ws-hero{padding:20px}.ws-hero h1{font-size:26px}}
+.ws-dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0 0 14px}.ws-dl dt{font-weight:700;color:var(--muted, #5b6b80)}.ws-dl dd{margin:0}
+.badge.warn{background:#fdeccf;color:#8a5300}

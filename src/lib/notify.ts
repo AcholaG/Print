@@ -60,3 +60,9 @@ export function notifyMessage(toOrgId: string, fromName: string) {
 export function notifyReview(revieweeOrgId: string, reviewerName: string, rating: number, title: string) {
   deliver([revieweeOrgId], { subject: `New ${rating}-star review`, heading: "You have a new review", lines: [`${reviewerName} rated your work on “${title}” ${rating} out of 5.`], button: { label: "See your profile", path: "/workspace" } });
 }
+
+export function notifyVerification(orgId: string, approved: boolean, note: string | null) {
+  deliver([orgId], approved
+    ? { subject: "Your business is verified", heading: "Verification approved", lines: ["We checked your registration details and your profile now shows that the business is verified."], button: { label: "See your profile", path: "/workspace" } }
+    : { subject: "About your verification request", heading: "We couldn't verify the business yet", lines: [note ? `Our note: ${note}` : "The details or document didn't match.", "You can send a new request with corrected details."], button: { label: "Open verification", path: "/workspace/verification" } });
+}

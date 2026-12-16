@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Image as ImageIcon, Plus } from "lucide-react";
-import { Avatar, Empty, PageIntro } from "@/components/ui";
+import { Avatar, Empty, Notice, PageIntro } from "@/components/ui";
 import { OpportunityCard, PostCard } from "@/components/network/Cards";
 import { Filters } from "@/components/network/Filters";
 import { canPublish, POST_KINDS, type PostKind } from "@/lib/accounts";
@@ -22,6 +22,7 @@ export default async function FeedPage({ searchParams }: { searchParams: Search 
   return (
     <>
       <PageIntro eyebrow="Industry feed" title="Industry feed" subtitle="Work, capacity, stock and news from across the industry." action={publisher ? <Link className="primary" href="/workspace/posts/new"><Plus size={18} />Create post</Link> : null} />
+      {sp.reported ? <Notice>Thank you. Print staff will review your report.</Notice> : null}
       <Filters tabs={[{ value: "", label: "All" }, ...Object.entries(POST_KINDS).map(([value, label]) => ({ value, label })), { value: "opportunities", label: "Opportunities" }]} location={false} />
       {publisher && sp.tab !== "opportunities" ? (
         <div className="card composer">
