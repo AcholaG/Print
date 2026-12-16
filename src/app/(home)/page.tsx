@@ -44,8 +44,8 @@ export default async function DiscoverPage() {
   const actions = [
     { icon: ClipboardList, title: "Request a quotation", text: "Describe the job once and compare quotations from printing businesses.", who: "For buyers",
       href: jobHref, cta: kind && !canPost(kind, "print_job") ? "Find printers" : "Post a print job" },
-    { icon: FileSignature, title: "Publish a tender", text: "Invite bids for larger contracts. Bids stay private to you; compare and award.", who: "For companies and institutions",
-      href: tenderHref, cta: kind && !canPost(kind, "tender") ? "See open tenders" : "Publish a tender" },
+    { icon: FileSignature, title: "Publish a tender", text: "Open or invite-only tenders for larger contracts. Bids stay private to you; compare and award.", who: "For companies and institutions",
+      href: kind ? tenderHref : "/procurement", cta: kind && !canPost(kind, "tender") ? "See open tenders" : kind ? "Publish a tender" : "How procurement works" },
     { icon: Briefcase, title: "Find work", text: "Print jobs, tenders and trade printing from clients and other printers.", who: "For printing businesses",
       href: "/jobs", cta: "Browse opportunities" },
     { icon: Truck, title: "Source supplies", text: "Paper, inks, machinery and technical services from suppliers.", who: "For printers and suppliers",

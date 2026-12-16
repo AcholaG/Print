@@ -21,7 +21,7 @@ export async function WorkspaceNav({ s }: { s: Session }) {
   } else if (kind === "supplier") {
     groups.push({ label: "Sell", items: [{ href: "/suppliers?tab=requests", label: "Supply requests", icon: "spark" }, { href: "/workspace/quotes", label: "Quotations sent", icon: "quote" }, { href: "/workspace/listings", label: "Products and services", icon: "tag" }] });
   } else if (kind === "corporate") {
-    groups.push({ label: "Procurement", items: [requests, { href: "/companies?tab=printer", label: "Find printers", icon: "building" }] });
+    groups.push({ label: "Procurement", items: [requests, { href: "/workspace/shortlist", label: "Shortlist", icon: "clients" }, { href: "/companies?tab=printer", label: "Find printers", icon: "building" }] });
   } else {
     groups.push({ label: "Printing", items: [requests, { href: "/companies?tab=printer", label: "Find printers", icon: "building" }] });
   }

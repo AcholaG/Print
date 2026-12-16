@@ -12,7 +12,7 @@ const op = schema.opportunities;
 /** Open, visible opportunities per kind (the same rules as listOpen). */
 export async function openCounts(): Promise<Record<OpportunityKind, number>> {
   const rows = await db.select({ kind: op.kind, n: sql<number>`count(*)::int` }).from(op).innerJoin(o, eq(o.id, op.orgId))
-    .where(and(eq(op.status, "open"), gte(op.closesOn, today()), isNull(op.hiddenAt), isNull(o.suspendedAt))).groupBy(op.kind);
+    .where(and(eq(op.status, "open"), gte(op.closesOn, today()), isNull(op.hiddenAt), isNull(o.suspendedAt), eq(op.visibility, "public"))).groupBy(op.kind);
   const out = { print_job: 0, tender: 0, trade_printing: 0, supply_request: 0 };
   for (const r of rows) out[r.kind] = r.n;
   return out;
@@ -61,6 +61,7 @@ export async function activityFor(orgId: string, kind: OrgKind): Promise<{ one: 
     (select count(*)::int from opportunities p join organizations w on w.id = p.org_id
       where p.kind in (${sql.join(kinds.map((k) => sql`${k}`), sql`, `)}) and p.status = 'open' and p.closes_on >= ${today()}
         and p.hidden_at is null and w.suspended_at is null and p.org_id <> ${orgId}
+        and (p.visibility = 'public' or exists (select 1 from opportunity_invitations i where i.opportunity_id = p.id and i.org_id = ${orgId}))
         and not exists (select 1 from bids b where b.opportunity_id = p.id and b.org_id = ${orgId})) as new_ops,
     (select count(*)::int from bids where org_id = ${orgId} and status = 'submitted') as in_play`)).rows as { new_ops: number; in_play: number }[];
   return [

@@ -46,7 +46,6 @@ with Paystack and profile statistics, the IJ integration, and the Cloudflare Wor
 ## Still to do
 
 - Email (Resend) once the domain is ready; then REQUIRE_EMAIL_CONFIRMATION back to 1. Paystack key.
-- About, Terms, Privacy and a /procurement page for corporate buyers.
-- Invite-only tenders and shortlists for corporate clients.
+- About, Terms and Privacy pages (need the business details; have them checked by a lawyer).
 - The IJ side of the integration (in the IJ repository).
 - A real sending domain for email (Resend) and Printopia's own Paystack keys.

@@ -1,4 +1,6 @@
 import { categoryBySlug } from "@/lib/categories";
+import { canShortlist, isShortlisted, shortlistable } from "@/lib/data/shortlists";
+import { toggleShortlist } from "@/app/actions/procurement";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
@@ -23,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return row ? { title: `${row.org.name} | Printopia`, description: row.org.description.slice(0, 160), robots: row.org.kind === "individual" ? { index: false } : undefined } : {};
 }
 
-export default async function CompanyPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ reported?: string }> }) {
+export default async function CompanyPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ reported?: string; shortlist?: string }> }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const row = await orgBySlug(slug);
   if (!row) notFound();
@@ -40,9 +42,12 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
     listOpen({ limit: 50 }).then((rows) => rows.filter((r) => r.op.orgId === org.id)),
     org.kind === "printer" || org.kind === "supplier" ? reviewsOf(org.id) : [],
   ]);
+  const shortlistMode = s && s.org.id !== org.id && canShortlist(s.org.kind) && shortlistable(org.kind);
+  const onShortlist = shortlistMode ? await isShortlisted(s.org.id, org.id) : false;
   return (
     <>
       {sp.reported ? <Notice>Thank you. Printopia staff will review your report.</Notice> : null}
+      {sp.shortlist && shortlistMode ? <Notice>{onShortlist ? <>Added to your shortlist. You can invite it to invite-only tenders. <Link href="/workspace/shortlist">See your shortlist</Link></> : "Removed from your shortlist."}</Notice> : null}
       {org.suspendedAt ? <Notice tone="warn">This account is suspended and hidden from the network.</Notice> : null}
       <p className="crumbs"><Link href="/companies">Company directory</Link> / {org.name}</p>
       <article className="card portal">
@@ -62,6 +67,12 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
           {viewer && viewer.orgId !== org.id ? (
             <div className="actions">
               <Link className="primary" href={`/messages?to=${org.id}`}>Message <MessageSquare size={17} /></Link>
+              {shortlistMode ? (
+                <form action={toggleShortlist}>
+                  <input type="hidden" name="orgId" value={org.id} /><input type="hidden" name="back" value={`${back}?shortlist=1`} />
+                  {onShortlist ? <><input type="hidden" name="remove" value="1" /><button className="secondary">On your shortlist ✓ · Remove</button></> : <button className="secondary">Add to shortlist</button>}
+                </form>
+              ) : null}
               <ReportButton type="organization" id={org.id} back={back} />
             </div>
           ) : viewer ? <Link className="secondary fit" href="/workspace/profile">Edit your profile</Link> : <p className="muted small"><Link href="/sign-in">Sign in</Link> to message this business.</p>}

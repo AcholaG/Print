@@ -11,6 +11,8 @@ export const memberRole = pgEnum("member_role", ["owner", "admin", "member"]);
 export const recordSource = pgEnum("record_source", ["print", "industrial_journal"]);
 export const opportunityKind = pgEnum("opportunity_kind", ["print_job", "tender", "trade_printing", "supply_request"]);
 export const opportunityStatus = pgEnum("opportunity_status", ["open", "closed", "awarded", "cancelled"]);
+// Public: listed on the network for every eligible business. Invited: only the invited businesses see it and may bid.
+export const opportunityVisibility = pgEnum("opportunity_visibility", ["public", "invited"]);
 export const bidStatus = pgEnum("bid_status", ["submitted", "withdrawn", "awarded", "not_selected"]);
 export const postKind = pgEnum("post_kind", ["update", "portfolio", "announcement"]);
 export const savedType = pgEnum("saved_type", ["post", "opportunity"]);
@@ -117,6 +119,7 @@ export const opportunities = pgTable("opportunities", {
   budgetMinor: bigint("budget_minor", { mode: "number" }),
   closesOn: date("closes_on").notNull(),
   status: opportunityStatus("status").notNull().default("open"),
+  visibility: opportunityVisibility("visibility").notNull().default("public"),
   awardedBidId: uuid("awarded_bid_id"),
   // Set by the buyer once the awarded work is delivered; unlocks the review.
   completedAt: timestamp("completed_at", { withTimezone: true }),
@@ -144,6 +147,21 @@ export const bids = pgTable("bids", {
   createdAt: created(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("bids_one_per_org").on(t.opportunityId, t.orgId), index("bids_org").on(t.orgId)]);
+
+// Businesses invited to bid on an opportunity (invite-only tenders; an invitation to a public one is a nudge).
+export const opportunityInvitations = pgTable("opportunity_invitations", {
+  opportunityId: uuid("opportunity_id").notNull().references(() => opportunities.id, { onDelete: "cascade" }),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  invitedBy: uuid("invited_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+}, (t) => [primaryKey({ columns: [t.opportunityId, t.orgId] }), index("opportunity_invitations_org").on(t.orgId)]);
+
+// A buyer's shortlist of businesses (preferred or prequalified vendors). Private to the buyer's organization.
+export const shortlists = pgTable("shortlists", {
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  memberOrgId: uuid("member_org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  createdAt: created(),
+}, (t) => [primaryKey({ columns: [t.orgId, t.memberOrgId] })]);
 
 export const products = pgTable("products", {
   id: uuid("id").primaryKey().defaultRandom(),

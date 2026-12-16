@@ -1,5 +1,6 @@
 "use client";
-import { Fragment, useActionState } from "react";
+import Link from "next/link";
+import { Fragment, useActionState, useState } from "react";
 import { createOpportunity, createPost, createProduct, sendMessage, submitBid, submitReview, updateLogo, updateProfile } from "@/app/actions/network";
 import { currencies, OPPORTUNITY, POST_KINDS, productCategories, regions, type OpportunityKind } from "@/lib/accounts";
 import { Field, FormError, Submit } from "./Form";
@@ -50,14 +51,34 @@ export function PostForm({ kind, maxPhotos }: { kind: string; maxPhotos: number 
   );
 }
 
-export function OpportunityForm({ kinds, kind, location }: { kinds: OpportunityKind[]; kind: OpportunityKind; location: string }) {
+type Shortlisted = { id: string; name: string; location: string; verified: boolean };
+
+export function OpportunityForm({ kinds, kind, location, shortlist }: { kinds: OpportunityKind[]; kind: OpportunityKind; location: string; shortlist?: Shortlisted[] }) {
   const [state, action] = useActionState(createOpportunity, undefined);
   const v = state?.values;
   const e = state?.errors ?? {};
+  const [current, setCurrent] = useState<string>(v?.kind ?? kind);
+  const [who, setWho] = useState<string>(v?.visibility ?? "public");
   return (
     <form action={action} className="form ws-panel">
       <FormError error={state?.error} />
-      <Field label="Type" error={e.kind}><select name="kind" defaultValue={v?.kind ?? kind}>{kinds.map((k) => <option key={k} value={k}>{OPPORTUNITY[k].label}</option>)}</select></Field>
+      <Field label="Type" error={e.kind}><select name="kind" value={current} onChange={(ev) => setCurrent(ev.target.value)}>{kinds.map((k) => <option key={k} value={k}>{OPPORTUNITY[k].label}</option>)}</select></Field>
+      {shortlist && current === "tender" ? (
+        <fieldset className="who-bids">
+          <legend>Who can bid</legend>
+          <label className={who === "public" ? "on" : ""}><input type="radio" name="visibility" value="public" checked={who === "public"} onChange={() => setWho("public")} /><span><b>Open tender</b><small className="muted">Listed on Printopia. Any printing business can see it and bid.</small></span></label>
+          <label className={who === "invited" ? "on" : ""}><input type="radio" name="visibility" value="invited" checked={who === "invited"} onChange={() => setWho("invited")} /><span><b>Invite only</b><small className="muted">Not listed. Only the businesses you invite can see it and bid.</small></span></label>
+          {who === "invited" || shortlist.length ? (
+            <div className="who-bids-list">
+              <p className="small"><b>{who === "invited" ? "Invite from your shortlist" : "Also invite from your shortlist (optional)"}</b></p>
+              {e.invite ? <p className="field-error">{e.invite}</p> : null}
+              {shortlist.length ? shortlist.map((o) => (
+                <label key={o.id}><input type="checkbox" name="invite" value={o.id} /><span>{o.name}<small className="muted"> · {o.location.split(",")[0]}{o.verified ? " · Verified" : ""}</small></span></label>
+              )) : <p className="muted small">Your shortlist is empty. Open a printing business’s profile and choose “Add to shortlist”, then come back. <Link href="/companies?tab=printer">Find printers</Link></p>}
+            </div>
+          ) : null}
+        </fieldset>
+      ) : null}
       <Field label="Title" error={e.title}><input name="title" required maxLength={140} defaultValue={v?.title} placeholder="e.g. 5,000 A4 company profiles" /></Field>
       <Field label="Specifications" error={e.specifications}><textarea name="specifications" required rows={6} defaultValue={v?.specifications} placeholder="Size, pages, paper, colours, finishing, proofs, packing and delivery" /></Field>
       <div className="form-row">

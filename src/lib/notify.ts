@@ -66,3 +66,8 @@ export function notifyVerification(orgId: string, approved: boolean, note: strin
     ? { subject: "Your business is verified", heading: "Verification approved", lines: ["We checked your registration details and your profile now shows that the business is verified."], button: { label: "See your profile", path: "/workspace" } }
     : { subject: "About your verification request", heading: "We couldn't verify the business yet", lines: [note ? `Our note: ${note}` : "The details or document didn't match.", "You can send a new request with corrected details."], button: { label: "Open verification", path: "/workspace/verification" } });
 }
+
+/** Invited to bid. Says who invited them and when it closes; the tender's details are on Printopia, never in the email. */
+export function notifyInvited(op: { id: string; title: string; closesOn: string }, ownerName: string, orgIds: string[]) {
+  deliver(orgIds, { subject: `Invitation to bid: ${op.title}`, heading: "You're invited to bid", lines: [`${ownerName} invited your business to bid on “${op.title}”.`, `Bids close on ${op.closesOn}. Only invited businesses can see this tender, and your bid is private to ${ownerName}.`], button: { label: "Open the tender", path: `/opportunities/${op.id}` } });
+}

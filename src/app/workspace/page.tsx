@@ -30,6 +30,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   for (const p of openPosted) if (p.bids && p.op.status !== "awarded") attention.push({ text: `${plural(p.bids, "quotation")} to compare on “${p.op.title}”`, area: "Award", href: `/workspace/requests/${p.op.id}`, warn: true });
   const closing = posted.filter((p) => isOpen(p.op) && p.op.closesOn <= in3);
   if (closing.length) attention.push({ text: `${plural(closing.length, "request")} closing within three days`, area: "Deadline", href: "/workspace/requests" });
+  const invitations = matched.filter((m) => m.invited);
+  for (const m of invitations) attention.push({ text: `${m.owner.name} invited you to bid on “${m.op.title}”`, area: "Invitation", href: `/opportunities/${m.op.id}`, warn: true });
   const soon = matched.filter((m) => m.op.closesOn <= in3);
   if (soon.length) attention.push({ text: `${plural(soon.length, "opportunity", "opportunities")} you could ${kind === "supplier" ? "quote" : "bid"} on close within three days`, area: "Win work", href: `/opportunities/${soon[0].op.id}` });
   for (const p of posted.filter((p) => p.op.status === "awarded" && !p.op.completedAt)) attention.push({ text: `Mark “${p.op.title}” completed when the work is delivered`, area: "Delivery", href: `/workspace/requests/${p.op.id}` });
@@ -106,7 +108,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           {bidKinds.length ? (
             <article className="ws-panel">
               <h2>Opportunities for you</h2>
-              {matched.length ? <ul className="ws-list">{matched.map(({ op, owner }) => <li key={op.id}><Link href={`/opportunities/${op.id}`}>{op.title}</Link><span className="muted">{OPPORTUNITY[op.kind].label} · {owner.name} · closes {formatDate(op.closesOn)}</span></li>)}</ul>
+              {matched.length ? <ul className="ws-list">{matched.map(({ op, owner, invited }) => <li key={op.id}><Link href={`/opportunities/${op.id}`}>{op.title}</Link>{invited ? <span className="tag">Invited</span> : null}<span className="muted">{OPPORTUNITY[op.kind].label} · {owner.name} · closes {formatDate(op.closesOn)}</span></li>)}</ul>
                 : <p className="muted">Nothing open that you have not answered.</p>}
             </article>
           ) : null}

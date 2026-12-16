@@ -45,7 +45,7 @@ export async function orgBySlug(slug: string) {
 /** Visible reviews of an organization, newest first. */
 export async function reviewsOf(orgId: string, limit = 20) {
   const r = schema.reviews;
-  return db.select({ review: r, reviewer: { name: o.name, slug: o.slug, kind: o.kind }, job: schema.opportunities.title })
+  return db.select({ review: r, reviewer: { name: o.name, slug: o.slug, kind: o.kind }, job: sql<string>`case when ${schema.opportunities.visibility} = 'invited' then 'Private tender' else ${schema.opportunities.title} end` })
     .from(r).innerJoin(o, eq(o.id, r.reviewerOrgId)).innerJoin(schema.opportunities, eq(schema.opportunities.id, r.opportunityId))
     .where(and(eq(r.revieweeOrgId, orgId), isNull(r.hiddenAt))).orderBy(desc(r.createdAt)).limit(limit);
 }
