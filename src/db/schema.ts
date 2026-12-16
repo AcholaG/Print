@@ -285,3 +285,10 @@ export const settings = pgTable("settings", {
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Daily profile view counts (an extra on paid plans). Counted from page views by people outside the organization.
+export const profileViews = pgTable("profile_views", {
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  day: date("day").notNull(),
+  views: integer("views").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.orgId, t.day] })]);

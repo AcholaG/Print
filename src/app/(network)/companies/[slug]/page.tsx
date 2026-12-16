@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
+import { after } from "next/server";
+import { countProfileView, isBot } from "@/lib/data/stats";
 import type { Metadata } from "next";
 import { Building2, Globe, MapPin, MessageSquare, Phone } from "lucide-react";
 import { Avatar, Empty, Notice, Reputation } from "@/components/ui";
@@ -26,6 +29,10 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
   const { org, ...rep } = row;
   const { s, viewer, saved } = await viewerContext();
   if (org.suspendedAt && s?.org.id !== org.id && !s?.user.isAdmin) notFound();
+  if (s?.org.id !== org.id && (org.kind === "printer" || org.kind === "supplier")) {
+    const ua = (await headers()).get("user-agent");
+    if (!isBot(ua)) after(() => countProfileView(org.id).catch(() => undefined));
+  }
   const back = `/companies/${org.slug}`;
   const [posts, products, open, reviews] = await Promise.all([
     listPosts({ orgId: org.id, viewerUserId: s?.user.id, limit: 10 }), listProducts({ orgId: org.id }),

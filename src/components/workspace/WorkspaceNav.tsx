@@ -31,7 +31,7 @@ export async function WorkspaceNav({ s }: { s: Session }) {
     { href: "/saved", label: "Saved", icon: "star" },
     ...(kind !== "individual" ? [{ href: "/workspace/team", label: "Team", icon: "users" }] : []),
     ...(kind !== "individual" ? [{ href: "/workspace/verification", label: "Verification", icon: "shield" }] : []),
-    ...(kind === "printer" || kind === "supplier" ? [{ href: "/workspace/plan", label: "Plan", icon: "spark" }] : []),
+    ...(kind === "printer" || kind === "supplier" ? [{ href: "/workspace/stats", label: "Statistics", icon: "chart" }, { href: "/workspace/plan", label: "Plan", icon: "spark" }] : []),
     { href: "/workspace/account", label: "Account", icon: "key" },
   ] });
   const create = [

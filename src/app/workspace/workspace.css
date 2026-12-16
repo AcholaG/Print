@@ -94,3 +94,4 @@
 @media(max-width:560px){.ws-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ws-modules{grid-template-columns:1fr}.ws-kpis b{font-size:25px}.ws-hero{padding:20px}.ws-hero h1{font-size:26px}}
 .ws-dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0 0 14px}.ws-dl dt{font-weight:700;color:var(--muted, #5b6b80)}.ws-dl dd{margin:0}
 .badge.warn{background:#fdeccf;color:#8a5300}
+.bar{display:inline-block;height:10px;min-width:2px;max-width:70%;background:#1458b5;border-radius:3px;vertical-align:middle;margin-right:6px}
