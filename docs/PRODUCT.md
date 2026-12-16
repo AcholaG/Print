@@ -45,6 +45,8 @@ with Paystack and profile statistics, the IJ integration, and the Cloudflare Wor
 
 ## Still to do
 
-- Deploy: create the Printopia database on Neon (or point to the existing one), set the Worker secrets, deploy.
+- Email (Resend) once the domain is ready; then REQUIRE_EMAIL_CONFIRMATION back to 1. Paystack key.
+- About, Terms, Privacy and a /procurement page for corporate buyers.
+- Invite-only tenders and shortlists for corporate clients.
 - The IJ side of the integration (in the IJ repository).
 - A real sending domain for email (Resend) and Printopia's own Paystack keys.
