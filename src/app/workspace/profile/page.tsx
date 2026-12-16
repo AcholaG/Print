@@ -1,2 +1,14 @@
-import { ProfileForm } from "@/components/workspace/Views";
-export default function ProfilePage() { return <ProfileForm />; }
+import { ProfileForm } from "@/components/forms/WorkForms";
+import { PageHead } from "@/components/workspace/PageHead";
+import { requireSession } from "@/lib/auth";
+
+export default async function ProfilePage() {
+  const s = await requireSession();
+  const individual = s.org.kind === "individual";
+  return (
+    <>
+      <PageHead title={individual ? "Your profile" : "Profile"} intro={individual ? "What businesses see when you post a job or message them." : "Your public profile in the directory and on the feed."} />
+      <ProfileForm individual={individual} org={{ name: s.org.name, location: s.org.location, description: s.org.description, services: s.org.services, website: s.org.website, phone: s.org.phone }} />
+    </>
+  );
+}

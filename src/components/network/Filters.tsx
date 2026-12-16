@@ -1,20 +1,25 @@
 "use client";
-import { ALL_LOCATIONS, useFilters } from "@/lib/filters";
-import { regions } from "@/lib/model";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { regions } from "@/lib/accounts";
 
-export function Filters({ tabs, location = true }: { tabs?: string[]; location?: boolean }) {
-  const { tab, region, set } = useFilters();
+/** Tabs and location kept in the address, so lists can be shared and the back button works. */
+export function Filters({ tabs, location = true }: { tabs?: { value: string; label: string }[]; location?: boolean }) {
+  const params = useSearchParams();
+  const router = useRouter();
+  const path = usePathname();
+  const set = (key: string, value: string) => {
+    const next = new URLSearchParams(params.toString());
+    if (value) next.set(key, value); else next.delete(key);
+    router.replace(next.size ? `${path}?${next}` : path, { scroll: false });
+  };
+  const tab = params.get("tab") ?? "";
   return (
     <div className="filters">
-      {tabs ? (
-        <div className="tabs" role="tablist">
-          {tabs.map((t) => <button role="tab" aria-selected={tab === t} className={tab === t ? "current" : ""} onClick={() => set("tab", t)} key={t}>{t}</button>)}
-        </div>
-      ) : null}
+      {tabs ? <div className="tabs">{tabs.map((t) => <button key={t.value} aria-pressed={tab === t.value} className={tab === t.value ? "current" : ""} onClick={() => set("tab", t.value)}>{t.label}</button>)}</div> : null}
+      {params.get("q") ? <button className="tag" onClick={() => set("q", "")}>“{params.get("q")}” ✕</button> : null}
       {location ? (
-        <select aria-label="Filter location" value={region} onChange={(e) => set("in", e.target.value)}>
-          <option>{ALL_LOCATIONS}</option>
-          {regions.map((r) => <option key={r}>{r}</option>)}
+        <select aria-label="Filter location" value={params.get("in") ?? ""} onChange={(e) => set("in", e.target.value)}>
+          <option value="">All locations</option>{regions.map((r) => <option key={r}>{r}</option>)}
         </select>
       ) : null}
     </div>

@@ -1,0 +1,62 @@
+import "server-only";
+import { and, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
+import { db, schema } from "@/db";
+import type { OpportunityKind } from "@/lib/accounts";
+import { today } from "@/lib/format";
+
+const op = schema.opportunities;
+const org = schema.organizations;
+const bidCount = sql<number>`(select count(*)::int from bids b where b.opportunity_id = "opportunities"."id" and b.status <> 'withdrawn')`;
+
+/** Open opportunities whose closing date has not passed. */
+export async function listOpen({ kinds, q, region, limit = 50 }: { kinds?: OpportunityKind[]; q?: string; region?: string; limit?: number }) {
+  const where = and(
+    eq(op.status, "open"), gte(op.closesOn, today()),
+    kinds ? inArray(op.kind, kinds) : undefined,
+    region ? eq(op.location, region) : undefined,
+    q ? or(ilike(op.title, `%${q}%`), ilike(op.specifications, `%${q}%`), ilike(org.name, `%${q}%`)) : undefined,
+  );
+  return db.select({ op, owner: { id: org.id, name: org.name, slug: org.slug, kind: org.kind, source: org.source } })
+    .from(op).innerJoin(org, eq(org.id, op.orgId)).where(where).orderBy(desc(op.createdAt)).limit(limit);
+}
+
+export async function opportunity(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [row] = await db.select({ op, owner: { id: org.id, name: org.name, slug: org.slug, kind: org.kind, source: org.source } })
+    .from(op).innerJoin(org, eq(org.id, op.orgId)).where(eq(op.id, id)).limit(1);
+  return row ?? null;
+}
+
+export const isOpen = (o: { status: string; closesOn: string }) => o.status === "open" && o.closesOn >= today();
+
+export async function postedBy(orgId: string) {
+  return db.select({ op, bids: bidCount }).from(op).where(eq(op.orgId, orgId)).orderBy(desc(op.createdAt));
+}
+
+/** All bids on an opportunity: only ever called for its owner. */
+export async function bidsForOwner(opportunityId: string, ownerOrgId: string) {
+  return db.select({ bid: schema.bids, bidder: { name: org.name, slug: org.slug } })
+    .from(schema.bids).innerJoin(op, eq(op.id, schema.bids.opportunityId)).innerJoin(org, eq(org.id, schema.bids.orgId))
+    .where(and(eq(schema.bids.opportunityId, opportunityId), eq(op.orgId, ownerOrgId), sql`${schema.bids.status} <> 'withdrawn'`))
+    .orderBy(schema.bids.amountMinor);
+}
+
+export async function ownBid(opportunityId: string, orgId: string) {
+  const [row] = await db.select().from(schema.bids).where(and(eq(schema.bids.opportunityId, opportunityId), eq(schema.bids.orgId, orgId))).limit(1);
+  return row ?? null;
+}
+
+export async function bidsBy(orgId: string) {
+  return db.select({ bid: schema.bids, op: { id: op.id, title: op.title, kind: op.kind, status: op.status, closesOn: op.closesOn }, owner: { name: org.name, slug: org.slug } })
+    .from(schema.bids).innerJoin(op, eq(op.id, schema.bids.opportunityId)).innerJoin(org, eq(org.id, op.orgId))
+    .where(eq(schema.bids.orgId, orgId)).orderBy(desc(schema.bids.createdAt));
+}
+
+/** Open opportunities this organization could bid on and has not yet. */
+export async function matchedFor(orgId: string, kinds: OpportunityKind[], limit = 5) {
+  if (!kinds.length) return [];
+  return db.select({ op, owner: { name: org.name, slug: org.slug } }).from(op).innerJoin(org, eq(org.id, op.orgId))
+    .where(and(eq(op.status, "open"), gte(op.closesOn, today()), inArray(op.kind, kinds), sql`${op.orgId} <> ${orgId}`,
+      sql`not exists (select 1 from bids b where b.opportunity_id = "opportunities"."id" and b.org_id = ${orgId})`))
+    .orderBy(op.closesOn).limit(limit);
+}

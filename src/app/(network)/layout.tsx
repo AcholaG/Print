@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { NetworkShell } from "@/components/network/NetworkShell";
+import { Shell } from "@/components/network/Shell";
 
 export default function NetworkLayout({ children }: { children: ReactNode }) {
-  return <NetworkShell>{children}</NetworkShell>;
+  return <Shell>{children}</Shell>;
 }

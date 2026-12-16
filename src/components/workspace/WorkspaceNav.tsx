@@ -1,85 +1,63 @@
-"use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { sql } from "drizzle-orm";
 import { Icon } from "./Icon";
-import { ME } from "@/lib/model";
-import { resetDemo, useDemo } from "@/lib/store";
+import { WsLinks, type WsItem } from "./WsLinks";
+import { signOut } from "@/app/actions/auth";
+import { db } from "@/db";
+import { ACCOUNT, CAN_POST, OPPORTUNITY, hasListings, canPublish } from "@/lib/accounts";
+import type { Session } from "@/lib/auth";
 
-// The workspace sidebar, from the Industrial Journal portal template: a brand header, a Create menu, then every
-// area grouped with icons and counts of what needs attention. On phones it folds behind a Menu button (a checkbox
-// toggle, so it works without JavaScript).
-type NavItem = { href: string; label: string; icon: string; count?: number; exact?: boolean };
-type NavGroup = { label: string; items: NavItem[] };
-
-export function WorkspaceNav() {
-  const data = useDemo();
-  const path = usePathname();
-  const mine = new Set(data.opportunities.filter((o) => o.ownerId === ME && o.status === "Open").map((o) => o.id));
-  const toDecide = data.bids.filter((b) => mine.has(b.opportunityId) && b.status === "Submitted").length;
-  const groups: NavGroup[] = [
-    { label: "Home", items: [{ href: "/workspace", label: "Overview", icon: "home", exact: true }] },
-    { label: "Buy", items: [
-      { href: "/workspace/requests", label: "Requests and tenders", icon: "rfq", count: toDecide },
-      { href: "/suppliers", label: "Supplier marketplace", icon: "cart" },
-    ] },
-    { label: "Sell", items: [
-      { href: "/workspace/quotes", label: "Quotations sent", icon: "quote" },
-      { href: "/jobs", label: "Find print jobs", icon: "spark" },
-      { href: "/tenders", label: "Tenders", icon: "tender" },
-      { href: "/trade", label: "Trade printing", icon: "layers" },
-    ] },
-    { label: "Your business", items: [
-      { href: "/workspace/profile", label: "Business profile", icon: "building" },
-      { href: "/workspace/listings", label: "Products and services", icon: "tag" },
-      { href: "/messages", label: "Messages", icon: "message" },
-      { href: "/saved", label: "Saved", icon: "star" },
-    ] },
-  ];
-  const isCurrent = (i: NavItem) => (i.exact ? path === i.href : path.startsWith(i.href));
-  const all = groups.flatMap((g) => g.items);
-  const here = all.find(isCurrent);
-  const total = all.reduce((s, i) => s + (i.count ?? 0), 0);
+// The workspace sidebar, from the Industrial Journal portal template: brand header, Create menu, grouped areas
+// with counts of what needs attention. Each account type gets its own portal: clients get a reduced one.
+export async function WorkspaceNav({ s }: { s: Session }) {
+  const kind = s.org.kind;
+  const [{ toDecide }] = (await db.execute<{ toDecide: number }>(sql`select count(*)::int as "toDecide" from bids b join opportunities o on o.id = b.opportunity_id where o.org_id = ${s.org.id} and o.status in ('open','closed') and b.status = 'submitted'`)).rows;
+  const requests: WsItem = { href: "/workspace/requests", label: kind === "individual" ? "My print jobs" : kind === "corporate" ? "Tenders and requests" : "My requests", icon: "rfq", count: toDecide };
+  const groups: { label: string; items: WsItem[] }[] = [{ label: "Home", items: [{ href: "/workspace", label: "Overview", icon: "home", exact: true }] }];
+  if (kind === "printer") {
+    groups.push({ label: "Win work", items: [{ href: "/jobs", label: "Print jobs", icon: "spark" }, { href: "/tenders", label: "Tenders", icon: "tender" }, { href: "/trade", label: "Trade printing", icon: "layers" }, { href: "/workspace/quotes", label: "Quotations and bids", icon: "quote" }] });
+    groups.push({ label: "Buy", items: [requests, { href: "/suppliers", label: "Supplier marketplace", icon: "cart" }] });
+  } else if (kind === "supplier") {
+    groups.push({ label: "Sell", items: [{ href: "/suppliers?tab=requests", label: "Supply requests", icon: "spark" }, { href: "/workspace/quotes", label: "Quotations sent", icon: "quote" }, { href: "/workspace/listings", label: "Products and services", icon: "tag" }] });
+  } else if (kind === "corporate") {
+    groups.push({ label: "Procurement", items: [requests, { href: "/companies?tab=printer", label: "Find printers", icon: "building" }] });
+  } else {
+    groups.push({ label: "Printing", items: [requests, { href: "/companies?tab=printer", label: "Find printers", icon: "building" }] });
+  }
+  groups.push({ label: kind === "individual" ? "You" : "Your organization", items: [
+    { href: "/workspace/profile", label: kind === "individual" ? "Your profile" : "Profile", icon: "badge" },
+    ...(kind === "printer" ? [{ href: "/workspace/listings", label: "Products and services", icon: "tag" }] : []),
+    { href: "/messages", label: "Messages", icon: "message" },
+    { href: "/saved", label: "Saved", icon: "star" },
+  ] });
   const create = [
-    { href: "/workspace/posts/new", label: "Post", icon: "news" },
-    { href: "/workspace/requests/new?kind=job", label: "Print job request", icon: "print" },
-    { href: "/workspace/requests/new?kind=tender", label: "Private tender", icon: "tender" },
-    { href: "/workspace/requests/new?kind=supply", label: "Supply request", icon: "cart" },
-    { href: "/workspace/requests/new?kind=trade", label: "Trade printing request", icon: "layers" },
-    { href: "/workspace/listings/new", label: "Product or service", icon: "tag" },
+    ...(canPublish(kind) ? [{ href: "/workspace/posts/new", label: "Feed post", icon: "news" }] : []),
+    ...CAN_POST[kind].map((k) => ({ href: `/workspace/requests/new?kind=${OPPORTUNITY[k].param}`, label: OPPORTUNITY[k].label, icon: k === "tender" ? "tender" : k === "supply_request" ? "cart" : k === "trade_printing" ? "layers" : "print" })),
+    ...(hasListings(kind) ? [{ href: "/workspace/listings/new", label: "Product or service", icon: "tag" }] : []),
   ];
   return (
-    <aside className="ws-side" aria-label="Print workspace">
+    <aside className="ws-side" aria-label={ACCOUNT[kind].portal}>
       <div className="ws-nav-brand">
         <span className="ws-nav-mark" aria-hidden="true">P</span>
-        <span><b>Workspace</b><small>{data.company.name}</small></span>
-        <span className="ws-nav-plan">Preview</span>
+        <span><b>{ACCOUNT[kind].portal}</b><small>{s.org.name}</small></span>
       </div>
       <input type="checkbox" id="ws-menu" className="ws-menu-check" />
       <label htmlFor="ws-menu" className="ws-menu-btn">
-        <span><span className="label">Workspace</span> <b>{here?.label ?? "Menu"}</b></span>
-        <span className="ws-menu-word">{total ? <i className="ws-count">{total}</i> : null} Menu</span>
+        <span><span className="label">{ACCOUNT[kind].portal}</span></span>
+        <span className="ws-menu-word">{toDecide ? <i className="ws-count">{toDecide}</i> : null} Menu</span>
       </label>
       <nav className="ws-side-nav">
-        <details className="ws-create">
-          <summary><Icon name="plus" /> Create</summary>
-          <ul>{create.map((c) => <li key={c.href}><Link href={c.href}><Icon name={c.icon} /> {c.label}</Link></li>)}</ul>
-        </details>
-        {groups.map((g) => (
-          <div key={g.label} className="ws-side-group">
-            <span className="label">{g.label}</span>
-            <ul>{g.items.map((i) => (
-              <li key={i.href}>
-                <Link href={i.href} aria-current={isCurrent(i) ? "page" : undefined}>
-                  <Icon name={i.icon} /><span>{i.label}</span>
-                  {i.count ? <i className="ws-count" aria-label={`${i.count} need attention`}>{i.count > 99 ? "99+" : i.count}</i> : null}
-                </Link>
-              </li>
-            ))}</ul>
-          </div>
-        ))}
+        {create.length ? (
+          <details className="ws-create">
+            <summary><Icon name="plus" /> Create</summary>
+            <ul>{create.map((c) => <li key={c.href}><Link href={c.href}><Icon name={c.icon} /> {c.label}</Link></li>)}</ul>
+          </details>
+        ) : null}
+        {groups.map((g) => <div key={g.label} className="ws-side-group"><span className="label">{g.label}</span><WsLinks items={g.items} /></div>)}
         <div className="ws-side-account">
+          <Link href={`/companies/${s.org.slug}`}><Icon name="building" /> Public profile</Link>
           <Link href="/"><Icon name="users" /> Back to the network</Link>
-          <button type="button" className="ws-signout" onClick={() => { if (confirm("Clear everything you added in this preview?")) resetDemo(); }}><Icon name="logout" /> Reset preview data</button>
+          <form action={signOut}><button className="ws-signout" type="submit"><Icon name="logout" /> Sign out</button></form>
         </div>
       </nav>
     </aside>

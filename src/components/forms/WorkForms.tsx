@@ -1,0 +1,117 @@
+"use client";
+import { useActionState } from "react";
+import { createOpportunity, createPost, createProduct, sendMessage, submitBid, updateProfile } from "@/app/actions/network";
+import { currencies, OPPORTUNITY, POST_KINDS, productCategories, regions, type OpportunityKind } from "@/lib/accounts";
+import { Field, FormError, Submit } from "./Form";
+
+type Org = { name: string; location: string; description: string; services: string[]; website: string | null; phone: string | null };
+
+export function ProfileForm({ org, individual }: { org: Org; individual: boolean }) {
+  const [state, action] = useActionState(updateProfile, undefined);
+  const v = state?.values;
+  const e = state?.errors ?? {};
+  return (
+    <form action={action} className="form ws-panel">
+      <FormError error={state?.error} />
+      <Field label={individual ? "Your name" : "Business or organization name"} error={e.name}><input name="name" defaultValue={v?.name ?? org.name} required maxLength={120} /></Field>
+      <Field label="Location" error={e.location}><select name="location" defaultValue={v?.location ?? org.location}>{regions.map((r) => <option key={r}>{r}</option>)}</select></Field>
+      <Field label="About" error={e.description}><textarea name="description" rows={4} maxLength={1500} defaultValue={v?.description ?? org.description} /></Field>
+      {!individual ? <Field label="Services (comma separated)" error={e.services}><input name="services" defaultValue={v?.services ?? org.services.join(", ")} /></Field> : <input type="hidden" name="services" value="" />}
+      <div className="form-row">
+        <Field label="Website" error={e.website}><input name="website" type="url" placeholder="https://" defaultValue={v?.website ?? org.website ?? ""} /></Field>
+        <Field label="Phone" error={e.phone}><input name="phone" type="tel" defaultValue={v?.phone ?? org.phone ?? ""} /></Field>
+      </div>
+      <Submit>Save profile</Submit>
+    </form>
+  );
+}
+
+export function PostForm({ kind }: { kind: string }) {
+  const [state, action] = useActionState(createPost, undefined);
+  const e = state?.errors ?? {};
+  return (
+    <form action={action} className="form ws-panel">
+      <FormError error={state?.error} />
+      <Field label="Post type" error={e.kind}><select name="kind" defaultValue={state?.values?.kind ?? kind}>{Object.entries(POST_KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+      <Field label="Content" error={e.body}><textarea name="body" rows={6} maxLength={3000} defaultValue={state?.values?.body} placeholder="Share finished work, new equipment, spare capacity or industry news…" required /></Field>
+      <p className="muted small">Photo uploads come next, with media storage.</p>
+      <Submit>Publish post</Submit>
+    </form>
+  );
+}
+
+export function OpportunityForm({ kinds, kind, location }: { kinds: OpportunityKind[]; kind: OpportunityKind; location: string }) {
+  const [state, action] = useActionState(createOpportunity, undefined);
+  const v = state?.values;
+  const e = state?.errors ?? {};
+  return (
+    <form action={action} className="form ws-panel">
+      <FormError error={state?.error} />
+      <Field label="Type" error={e.kind}><select name="kind" defaultValue={v?.kind ?? kind}>{kinds.map((k) => <option key={k} value={k}>{OPPORTUNITY[k].label}</option>)}</select></Field>
+      <Field label="Title" error={e.title}><input name="title" required maxLength={140} defaultValue={v?.title} placeholder="e.g. 5,000 A4 company profiles" /></Field>
+      <Field label="Specifications" error={e.specifications}><textarea name="specifications" required rows={6} defaultValue={v?.specifications} placeholder="Size, pages, paper, colours, finishing, proofs, packing and delivery" /></Field>
+      <div className="form-row">
+        <Field label="Quantity" error={e.quantity}><input name="quantity" required defaultValue={v?.quantity} placeholder="e.g. 5,000 copies" /></Field>
+        <Field label="Delivery location" error={e.location}><select name="location" defaultValue={v?.location ?? location}>{regions.map((r) => <option key={r}>{r}</option>)}</select></Field>
+      </div>
+      <div className="form-row">
+        <Field label="Currency" error={e.currency}><select name="currency" defaultValue={v?.currency ?? "KES"}>{currencies.map((c) => <option key={c}>{c}</option>)}</select></Field>
+        <Field label="Budget (optional)" error={e.budget}><input name="budget" inputMode="decimal" defaultValue={v?.budget} /></Field>
+      </div>
+      <Field label="Quotations close on" error={e.closesOn}><input name="closesOn" type="date" required defaultValue={v?.closesOn} /></Field>
+      <Submit>Post request</Submit>
+    </form>
+  );
+}
+
+export function BidForm({ opportunityId, currency, label, existing }: { opportunityId: string; currency: string; label: string; existing?: { amount: string; leadTimeDays: number; details: string } }) {
+  const [state, action] = useActionState(submitBid, undefined);
+  const v = state?.values;
+  const e = state?.errors ?? {};
+  return (
+    <form action={action} className="form card padded">
+      <h2>{existing ? `Update your ${label}` : `Submit a ${label}`}</h2>
+      <p className="muted small">Only the buyer sees your {label}. Other bidders never see your price.</p>
+      <FormError error={state?.error} />
+      <input type="hidden" name="opportunityId" value={opportunityId} />
+      <div className="form-row">
+        <Field label={`Price (${currency})`} error={e.amount}><input name="amount" inputMode="decimal" required defaultValue={v?.amount ?? existing?.amount} /></Field>
+        <Field label="Lead time (days)" error={e.leadTimeDays}><input name="leadTimeDays" type="number" min={1} max={365} required defaultValue={v?.leadTimeDays ?? existing?.leadTimeDays} /></Field>
+      </div>
+      <Field label="Specifications and terms" error={e.details}><textarea name="details" rows={4} required defaultValue={v?.details ?? existing?.details} /></Field>
+      <Submit>{existing ? "Update" : "Send"} {label}</Submit>
+    </form>
+  );
+}
+
+export function ProductForm() {
+  const [state, action] = useActionState(createProduct, undefined);
+  const e = state?.errors ?? {};
+  return (
+    <form action={action} className="form ws-panel">
+      <FormError error={state?.error} />
+      <Field label="Product or service name" error={e.title}><input name="title" required maxLength={120} defaultValue={state?.values?.title} /></Field>
+      <Field label="Category" error={e.category}><select name="category" defaultValue={state?.values?.category}>{productCategories.map((c) => <option key={c}>{c}</option>)}</select></Field>
+      <Field label="Description" error={e.description}><textarea name="description" rows={4} maxLength={1500} required defaultValue={state?.values?.description} /></Field>
+      <Submit>Save listing</Submit>
+    </form>
+  );
+}
+
+export function MessageForm({ choices, to }: { choices: { id: string; name: string }[]; to?: string }) {
+  const [state, action] = useActionState(sendMessage, undefined);
+  const e = state?.errors ?? {};
+  return (
+    <form action={action} className="form card padded" key={to}>
+      <FormError error={state?.error} />
+      <Field label="To" error={e.to}>
+        <select name="to" defaultValue={state?.values?.to ?? to ?? ""} required>
+          <option value="" disabled>Choose an organization</option>
+          {choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </Field>
+      <Field label="Message" error={e.body}><textarea name="body" rows={4} required defaultValue={state?.values?.body} /></Field>
+      <Submit>Send message</Submit>
+    </form>
+  );
+}

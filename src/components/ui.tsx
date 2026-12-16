@@ -1,20 +1,20 @@
 import type { ReactNode } from "react";
-import { initials, type Role } from "@/lib/model";
+import { initials } from "@/lib/format";
+import type { OrgKind } from "@/lib/accounts";
 
-export function Avatar({ name, role }: { name: string; role?: Role }) {
-  const tone = role === "Supplier" ? "teal" : role === "Institution" ? "purple" : "";
-  return <span className={`avatar ${tone}`}>{initials(name)}</span>;
+export function Avatar({ name, kind }: { name: string; kind?: OrgKind }) {
+  const tone = kind === "supplier" ? "teal" : kind === "corporate" ? "purple" : kind === "individual" ? "grey" : "";
+  return <span className={`avatar ${tone}`} aria-hidden="true">{initials(name)}</span>;
 }
 export function Empty({ children }: { children: ReactNode }) { return <div className="card empty">{children}</div>; }
-export function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="field"><span>{label}</span>{children}</label>;
-}
-export function PageIntro({ eyebrow, title, subtitle, action }: { eyebrow: string; title: string; subtitle: string; action?: ReactNode }) {
+export function PageIntro({ eyebrow, title, subtitle, action }: { eyebrow: string; title: string; subtitle?: string; action?: ReactNode }) {
   return (
     <div className="page-intro">
-      <div><span className="eyebrow">PRINT NETWORK / {eyebrow.toUpperCase()}</span><h1>{title}</h1><p>{subtitle}</p></div>
+      <div><span className="eyebrow">PRINT NETWORK / {eyebrow.toUpperCase()}</span><h1>{title}</h1>{subtitle ? <p>{subtitle}</p> : null}</div>
       {action}
     </div>
   );
 }
-export function PreviewNote({ children }: { children: ReactNode }) { return <p className="muted small preview-note">{children}</p>; }
+export function Notice({ children, tone = "ok" }: { children: ReactNode; tone?: "ok" | "warn" }) {
+  return <p className={`notice ${tone}`} role="status">{children}</p>;
+}

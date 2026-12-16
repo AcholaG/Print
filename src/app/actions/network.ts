@@ -1,0 +1,211 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db, schema } from "@/db";
+import { canBid, canPost, canPublish, currencies, hasListings, OPPORTUNITY, productCategories, regions, type OpportunityKind } from "@/lib/accounts";
+import { getSession, requireSession } from "@/lib/auth";
+import { today } from "@/lib/format";
+import { fieldErrors, toMinor, values, type FormState } from "@/lib/forms";
+
+const uuid = z.string().uuid();
+const back = (form: FormData, fallback: string) => {
+  const to = String(form.get("back") ?? "");
+  return to.startsWith("/") && !to.startsWith("//") ? to : fallback;
+};
+
+// ---- Profile ---------------------------------------------------------------------------------------------------
+const profileSchema = z.object({
+  name: z.string().trim().min(2, "Enter a name.").max(120),
+  location: z.enum(regions as [string, ...string[]]),
+  description: z.string().trim().max(1500),
+  services: z.string().max(600),
+  website: z.string().trim().max(200).refine((v) => !v || /^https?:\/\/\S+\.\S+/.test(v), "Start the website with https://"),
+  phone: z.string().trim().max(40),
+});
+
+export async function updateProfile(_: FormState, form: FormData): Promise<FormState> {
+  const s = await requireSession();
+  if (s.role === "member") return { error: "Only an owner or admin can edit the profile." };
+  const v = values(form, ["name", "location", "description", "services", "website", "phone"]);
+  const p = profileSchema.safeParse(v);
+  if (!p.success) return { errors: fieldErrors(p.error), values: v };
+  await db.update(schema.organizations).set({
+    name: p.data.name, location: p.data.location, description: p.data.description,
+    services: p.data.services.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 20),
+    website: p.data.website || null, phone: p.data.phone || null, updatedAt: new Date(),
+  }).where(eq(schema.organizations.id, s.org.id));
+  revalidatePath("/", "layout");
+  redirect("/workspace?saved=profile");
+}
+
+// ---- Feed ------------------------------------------------------------------------------------------------------
+const postSchema = z.object({ kind: z.enum(["update", "portfolio", "announcement"]), body: z.string().trim().min(1, "Write something.").max(3000) });
+
+export async function createPost(_: FormState, form: FormData): Promise<FormState> {
+  const s = await requireSession();
+  if (!canPublish(s.org.kind)) return { error: "Feed posts are for business accounts. You can like, comment and follow." };
+  const v = values(form, ["kind", "body"]);
+  const p = postSchema.safeParse(v);
+  if (!p.success) return { errors: fieldErrors(p.error), values: v };
+  await db.insert(schema.posts).values({ orgId: s.org.id, authorUserId: s.user.id, kind: p.data.kind, body: p.data.body });
+  revalidatePath("/feed");
+  redirect("/feed");
+}
+
+export async function toggleReaction(form: FormData) {
+  const s = await getSession();
+  if (!s) redirect("/sign-in");
+  const postId = uuid.parse(form.get("postId"));
+  const removed = await db.delete(schema.postReactions).where(and(eq(schema.postReactions.postId, postId), eq(schema.postReactions.userId, s.user.id))).returning();
+  if (!removed.length) await db.insert(schema.postReactions).values({ postId, userId: s.user.id }).onConflictDoNothing();
+  revalidatePath(back(form, "/feed"));
+}
+
+export async function addComment(form: FormData) {
+  const s = await getSession();
+  if (!s) redirect("/sign-in");
+  const postId = uuid.parse(form.get("postId"));
+  const body = String(form.get("body") ?? "").trim().slice(0, 1000);
+  if (body) await db.insert(schema.postComments).values({ postId, orgId: s.org.id, userId: s.user.id, body });
+  revalidatePath(back(form, "/feed"));
+}
+
+export async function toggleFollow(form: FormData) {
+  const s = await getSession();
+  if (!s) redirect("/sign-in");
+  const orgId = uuid.parse(form.get("orgId"));
+  if (orgId === s.org.id) return;
+  const removed = await db.delete(schema.follows).where(and(eq(schema.follows.followerOrgId, s.org.id), eq(schema.follows.followedOrgId, orgId))).returning();
+  if (!removed.length) await db.insert(schema.follows).values({ followerOrgId: s.org.id, followedOrgId: orgId }).onConflictDoNothing();
+  revalidatePath(back(form, "/companies"));
+}
+
+export async function toggleSave(form: FormData) {
+  const s = await getSession();
+  if (!s) redirect("/sign-in");
+  const itemId = uuid.parse(form.get("itemId"));
+  const itemType = z.enum(["post", "opportunity"]).parse(form.get("itemType"));
+  const where = and(eq(schema.savedItems.userId, s.user.id), eq(schema.savedItems.itemType, itemType), eq(schema.savedItems.itemId, itemId));
+  const removed = await db.delete(schema.savedItems).where(where).returning();
+  if (!removed.length) await db.insert(schema.savedItems).values({ userId: s.user.id, itemType, itemId }).onConflictDoNothing();
+  revalidatePath(back(form, "/saved"));
+}
+
+// ---- Opportunities and bids --------------------------------------------------------------------------------------
+const opportunitySchema = z.object({
+  kind: z.enum(["print_job", "tender", "trade_printing", "supply_request"]),
+  title: z.string().trim().min(4, "Enter a title.").max(140),
+  specifications: z.string().trim().min(10, "Describe what you need.").max(5000),
+  quantity: z.string().trim().min(1, "Enter a quantity.").max(80),
+  location: z.enum(regions as [string, ...string[]]),
+  currency: z.enum(currencies as [string, ...string[]]),
+  budget: z.string().max(20),
+  closesOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a closing date."),
+});
+
+export async function createOpportunity(_: FormState, form: FormData): Promise<FormState> {
+  const s = await requireSession();
+  const v = values(form, ["kind", "title", "specifications", "quantity", "location", "currency", "budget", "closesOn"]);
+  const p = opportunitySchema.safeParse(v);
+  if (!p.success) return { errors: fieldErrors(p.error), values: v };
+  if (!canPost(s.org.kind, p.data.kind)) return { error: `Your account type cannot post a ${OPPORTUNITY[p.data.kind].label.toLowerCase()}.`, values: v };
+  if (p.data.closesOn <= today()) return { errors: { closesOn: "Choose a date after today." }, values: v };
+  const budgetMinor = p.data.budget.trim() ? toMinor(p.data.budget) : null;
+  if (p.data.budget.trim() && budgetMinor === null) return { errors: { budget: "Enter an amount, or leave it empty." }, values: v };
+  const [row] = await db.insert(schema.opportunities).values({
+    orgId: s.org.id, createdBy: s.user.id, kind: p.data.kind, title: p.data.title, specifications: p.data.specifications,
+    quantity: p.data.quantity, location: p.data.location, currency: p.data.currency, budgetMinor, closesOn: p.data.closesOn,
+  }).returning({ id: schema.opportunities.id });
+  revalidatePath("/", "layout");
+  redirect(`/workspace/requests/${row.id}?created=1`);
+}
+
+const bidSchema = z.object({
+  amount: z.string().min(1, "Enter your price."),
+  leadTimeDays: z.coerce.number().int("Whole days.").min(1, "At least one day.").max(365),
+  details: z.string().trim().min(5, "Add your specifications and terms.").max(3000),
+});
+
+export async function submitBid(_: FormState, form: FormData): Promise<FormState> {
+  const s = await requireSession();
+  const opportunityId = uuid.parse(form.get("opportunityId"));
+  const v = values(form, ["amount", "leadTimeDays", "details"]);
+  const p = bidSchema.safeParse(v);
+  if (!p.success) return { errors: fieldErrors(p.error), values: v };
+  const amountMinor = toMinor(p.data.amount);
+  if (!amountMinor) return { errors: { amount: "Enter a price above zero." }, values: v };
+  const [o] = await db.select().from(schema.opportunities).where(eq(schema.opportunities.id, opportunityId)).limit(1);
+  if (!o || o.status !== "open" || o.closesOn < today()) return { error: "This opportunity is no longer taking quotations." };
+  if (o.orgId === s.org.id) return { error: "You cannot quote on your own request." };
+  if (!canBid(s.org.kind, o.kind as OpportunityKind)) return { error: "Your account type cannot quote on this." };
+  // One bid per organization; resubmitting replaces it while the opportunity is open.
+  await db.insert(schema.bids).values({ opportunityId, orgId: s.org.id, submittedBy: s.user.id, amountMinor, currency: o.currency, leadTimeDays: p.data.leadTimeDays, details: p.data.details })
+    .onConflictDoUpdate({ target: [schema.bids.opportunityId, schema.bids.orgId], set: { amountMinor, leadTimeDays: p.data.leadTimeDays, details: p.data.details, status: "submitted", submittedBy: s.user.id, updatedAt: new Date() } });
+  revalidatePath(`/opportunities/${opportunityId}`);
+  redirect(`/opportunities/${opportunityId}?sent=1`);
+}
+
+export async function withdrawBid(form: FormData) {
+  const s = await requireSession();
+  const opportunityId = uuid.parse(form.get("opportunityId"));
+  await db.update(schema.bids).set({ status: "withdrawn", updatedAt: new Date() })
+    .where(and(eq(schema.bids.opportunityId, opportunityId), eq(schema.bids.orgId, s.org.id), eq(schema.bids.status, "submitted")));
+  revalidatePath(`/opportunities/${opportunityId}`);
+}
+
+export async function setOpportunityStatus(form: FormData) {
+  const s = await requireSession();
+  const id = uuid.parse(form.get("id"));
+  const status = z.enum(["open", "closed", "cancelled"]).parse(form.get("status"));
+  // Only the owner, and never after an award.
+  await db.update(schema.opportunities).set({ status })
+    .where(and(eq(schema.opportunities.id, id), eq(schema.opportunities.orgId, s.org.id), sql`${schema.opportunities.status} <> 'awarded'`));
+  revalidatePath(`/workspace/requests/${id}`);
+}
+
+export async function awardBid(form: FormData) {
+  const s = await requireSession();
+  const id = uuid.parse(form.get("id"));
+  const bidId = uuid.parse(form.get("bidId"));
+  await db.transaction(async (tx) => {
+    // The conditional update is the claim: it succeeds once, for the owner, on an unawarded opportunity.
+    const [o] = await tx.update(schema.opportunities).set({ status: "awarded", awardedBidId: bidId })
+      .where(and(eq(schema.opportunities.id, id), eq(schema.opportunities.orgId, s.org.id), sql`${schema.opportunities.status} in ('open','closed')`,
+        sql`exists (select 1 from bids b where b.id = ${bidId} and b.opportunity_id = ${id} and b.status = 'submitted')`))
+      .returning({ id: schema.opportunities.id });
+    if (!o) return;
+    await tx.update(schema.bids).set({ status: sql`case when ${schema.bids.id} = ${bidId} then 'awarded'::bid_status else 'not_selected'::bid_status end`, updatedAt: new Date() })
+      .where(and(eq(schema.bids.opportunityId, id), eq(schema.bids.status, "submitted")));
+  });
+  revalidatePath(`/workspace/requests/${id}`);
+  redirect(`/workspace/requests/${id}?awarded=1`);
+}
+
+// ---- Products and messages -----------------------------------------------------------------------------------------
+const productSchema = z.object({ title: z.string().trim().min(2, "Enter a name.").max(120), category: z.enum(productCategories as [string, ...string[]]), description: z.string().trim().min(5, "Describe it.").max(1500) });
+
+export async function createProduct(_: FormState, form: FormData): Promise<FormState> {
+  const s = await requireSession();
+  if (!hasListings(s.org.kind)) return { error: "Only printing businesses and suppliers list products and services." };
+  const v = values(form, ["title", "category", "description"]);
+  const p = productSchema.safeParse(v);
+  if (!p.success) return { errors: fieldErrors(p.error), values: v };
+  await db.insert(schema.products).values({ orgId: s.org.id, ...p.data });
+  revalidatePath("/suppliers");
+  redirect("/workspace/listings");
+}
+
+export async function sendMessage(_: FormState, form: FormData): Promise<FormState> {
+  const s = await requireSession();
+  const v = values(form, ["to", "body"]);
+  const to = uuid.safeParse(v.to);
+  const body = v.body.trim();
+  if (!to.success) return { errors: { to: "Choose who to write to." }, values: v };
+  if (!body) return { errors: { body: "Write a message." }, values: v };
+  if (to.data === s.org.id) return { errors: { to: "Choose another organization." }, values: v };
+  await db.insert(schema.messages).values({ fromOrgId: s.org.id, toOrgId: to.data, senderUserId: s.user.id, body: body.slice(0, 5000) });
+  revalidatePath("/messages");
+  redirect("/messages?sent=1");
+}
