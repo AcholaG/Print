@@ -70,7 +70,8 @@ export const memberships = pgTable("memberships", {
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   role: memberRole("role").notNull().default("member"),
   createdAt: created(),
-}, (t) => [primaryKey({ columns: [t.orgId, t.userId] }), index("memberships_user").on(t.userId)]);
+// Each login belongs to exactly one organization (the session acts for it).
+}, (t) => [primaryKey({ columns: [t.orgId, t.userId] }), uniqueIndex("memberships_one_org_per_user").on(t.userId)]);
 
 export const posts = pgTable("posts", {
   id: uuid("id").primaryKey().defaultRandom(),

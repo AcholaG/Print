@@ -9,7 +9,7 @@ import { orgBySlug } from "@/lib/data/orgs";
 import { formatDate, plural, today } from "@/lib/format";
 
 /** Workspace overview: the Industrial Journal dashboard template, shaped for each account type. */
-export default async function Overview({ searchParams }: { searchParams: Promise<{ welcome?: string; saved?: string; reset?: string }> }) {
+export default async function Overview({ searchParams }: { searchParams: Promise<{ welcome?: string; saved?: string; reset?: string; joined?: string }> }) {
   const s = await requireSession();
   const sp = await searchParams;
   const kind = s.org.kind;
@@ -65,6 +65,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       {sp.welcome ? <Notice>Welcome to Print. Your {ACCOUNT[kind].label.toLowerCase()} account is ready.</Notice> : null}
       {sp.saved ? <Notice>Profile saved.</Notice> : null}
       {sp.reset ? <Notice>Password changed. You are signed in.</Notice> : null}
+      {sp.joined ? <Notice>Welcome to {s.org.name}. You can now post, quote and message for the team.</Notice> : null}
       {sp.welcome && !s.user.emailVerifiedAt ? <Notice tone="warn">We sent a confirmation link to {s.user.email}. Confirm it to post and quote.</Notice> : null}
       <header className="ws-hero">
         <div>
