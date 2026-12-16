@@ -14,7 +14,10 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.mts",
     "db:sample": "tsx --env-file-if-exists=.env.local scripts/sample-data.mts",
-    "admin:grant": "tsx --env-file-if-exists=.env.local scripts/admin-grant.mts"
+    "admin:grant": "tsx --env-file-if-exists=.env.local scripts/admin-grant.mts",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.21.0",

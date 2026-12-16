@@ -1,0 +1,22 @@
+// Cloudflare Workers configuration for Print (built with OpenNext).
+//   npm run preview   build and run the Worker locally
+//   npm run deploy    build and deploy to Cloudflare
+// Secrets (never in this file): npx wrangler secret put DATABASE_URL  (also CRON_SECRET, RESEND_API_KEY,
+// PAYSTACK_SECRET_KEY, IJ_SHARED_SECRET). Plain settings are in "vars" below.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "print-platform",
+  "main": "custom-worker.ts",
+  "compatibility_date": "2026-11-18",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Logos and post photos (src/lib/storage.ts). Served through /media, never directly.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "print-platform-media" }],
+  // Hourly, at minute 7: payment re-checks, Industrial Journal events, clean-up. Hourly so Neon can scale to zero.
+  "triggers": { "crons": ["7 * * * *"] },
+  "vars": {
+    "APP_URL": "https://print-platform.g2achola.workers.dev",
+    "EMAIL_FROM": "Print <no-reply@example.com>"
+  },
+  "observability": { "enabled": true }
+}

@@ -11,7 +11,7 @@ interacts on a feed.
 | Printing business | Business workspace (full) | Trade printing, supply requests | Print jobs, tenders, trade printing | Post, like, comment |
 | Supplier | Supplier workspace | Products and services | Supply requests | Post, like, comment |
 | Corporate client (companies, institutions, Industrial Journal manufacturers) | Procurement workspace (reduced) | Tenders, print jobs | — | Post, like, comment |
-| Individual client | My print jobs (simple) | Print jobs | — | Like, comment, follow |
+| Individual client | My print jobs (simple) | Print jobs | — | Like, comment, review completed jobs |
 
 The rules live in `src/lib/accounts.ts` and are enforced in the server actions (`src/app/actions/network.ts`).
 Every account acts through an organization; an individual's organization is their personal profile.
@@ -27,22 +27,24 @@ Every account acts through an organization; an individual's organization is thei
 - Bids are private: only the bidder and the buyer see them. One bid per organization per opportunity; it can be updated or withdrawn while open.
 - Award is a conditional update (once only, by the owner, on an open or closed opportunity) in the same transaction that marks the other bids not selected.
 - Money is integer minor units (cents). Dates are Nairobi dates.
-- "Top printing businesses" is ranked only from our own records (contracts won on Print in 180 days, then followers). No ratings until reviews exist; no invented figures.
-- No "verified" label until verification exists (`organizations.verified_at`).
+- Reputation works like Fiverr and Upwork, with no followers: jobs completed (awarded work the buyer marked completed), average rating, number of ratings and number of different clients who rated. One 1–5 star review per completed job, by the buyer. "Top printing businesses" ranks by jobs completed in the last 180 days, then average rating, then number of ratings. No invented figures.
+- "Business verified by Print" only after staff approve a verification request (`organizations.verified_at`).
+- Paid plans are extras, never limits: posting, quoting and bidding are free and unlimited. Featured placement is labelled and never changes the rankings. Prices are proposed and editable at /admin/plans.
+- A confirmed email is needed to post, quote and message. Suspended organizations disappear from the network.
 - Public government tenders are not taken over: link to official submission channels.
 
-## Industrial Journal integration (next)
+## Industrial Journal integration
 
-Manufacturers in the IJ Workspace post tenders to Print's printing businesses; bidding happens on Print.
+Built on Print's side; see `docs/INTEGRATION-IJ.md` for the API, events and what IJ still has to add.
 
-1. IJ sends a signed request (same HMAC scheme as `lib/dgl-sign.ts` in IJ) to `POST /api/integrations/tenders`.
-2. Print finds or creates the manufacturer's organization (`source = industrial_journal`, `external_ref` = IJ company id, kind `corporate`) and creates the tender (`opportunities.source/external_ref`, unique, so retries are safe).
-3. Printers bid on Print as usual.
-4. The manufacturer compares and awards either from a Print procurement workspace (linked account) or from IJ through a signed read/award API. Print notifies IJ of the award; IJ reads it back before acting.
+## Built
 
-The schema already has the `source` and `external_ref` columns for this.
+Accounts and portals, reviews and reputation, email (verification, password reset, notifications), team members and
+roles, photo uploads (logos, post photos), business verification, reports and admin moderation (/admin), paid plans
+with Paystack and profile statistics, the IJ integration, and the Cloudflare Workers configuration.
 
-## Still to build
+## Still to do
 
-Email verification and password reset, team members and roles, photo uploads (portfolio, logos), notifications by
-email, reviews after awarded jobs, business verification, the IJ integration, admin moderation, paid plans, deployment.
+- Deploy: create the Print database on Neon (or point to the existing one), set the Worker secrets, deploy.
+- The IJ side of the integration (in the IJ repository).
+- A real sending domain for email (Resend) and Print's own Paystack keys.

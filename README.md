@@ -23,6 +23,20 @@ Run `npm run typecheck`, `npm run lint` and `npm run build` before a release. Af
 - `src/db/` Drizzle schema; `drizzle/` migrations; `src/lib/data/` queries; `src/lib/auth/` sessions and passwords; `src/lib/accounts.ts` account types and permissions.
 - See `docs/PRODUCT.md` for account types, rules and the Industrial Journal integration.
 
+## Deploying (Cloudflare Workers + Neon)
+
+Same setup as Industrial Journal and DGL: OpenNext on Cloudflare Workers (`wrangler.jsonc`, `open-next.config.ts`,
+`custom-worker.ts`), PostgreSQL on Neon, images in the R2 bucket `print-platform-media`.
+
+1. `npx wrangler r2 bucket create print-platform-media`
+2. Run the migrations against Neon: `DATABASE_URL=<neon url> npm run db:migrate`
+3. Secrets: `npx wrangler secret put DATABASE_URL` (Neon, pooled is fine), `CRON_SECRET` (32+ chars), and when ready
+   `RESEND_API_KEY`, `PAYSTACK_SECRET_KEY`, `IJ_SHARED_SECRET`. Set `APP_URL`, `EMAIL_FROM` and `IJ_EVENTS_URL` in `vars`.
+4. `npm run deploy`
+5. Make yourself an admin: sign up on the site, then `DATABASE_URL=<neon url> npm run admin:grant -- you@example.com`.
+
+The cron runs hourly (`7 * * * *`) so Neon can scale to zero between runs. Never load sample data into production.
+
 ## Next milestones
 
-See "Still to build" in docs/PRODUCT.md. No GitHub Actions, CI/CD or deployment configuration until the owner asks. Keep the brand provisional.
+See "Still to do" in docs/PRODUCT.md. Keep the brand provisional.
