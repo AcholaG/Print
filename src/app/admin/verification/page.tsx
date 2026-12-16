@@ -17,7 +17,7 @@ export default async function AdminVerification() {
   ]);
   return (
     <>
-      <PageHead title="Verification" intro="Check the registration number (and tax PIN if given) against the document and the official register before approving. Approval shows “Business verified by Print” on the profile." />
+      <PageHead title="Verification" intro="Check the registration number (and tax PIN if given) against the document and the official register before approving. Approval shows “Business verified by Printopia” on the profile." />
       {pending.length ? pending.map(({ r, org, file }) => (
         <article className="ws-panel" key={r.id}>
           <h2><Link href={`/companies/${org.slug}`}>{org.name}</Link> <span className="muted">· {ACCOUNT[org.kind].label} · {org.location}</span></h2>

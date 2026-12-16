@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { requireAdmin, requireSession } from "@/lib/auth";
+import { emailOk, requireAdmin, requireSession } from "@/lib/auth";
 import { BillingError, startPlanPayment } from "@/lib/billing/paystack";
 import type { FormState } from "@/lib/forms";
 import { PAID, PROPOSED_PRICES, type PlanId } from "@/lib/plans";
@@ -12,7 +12,7 @@ import { PAID, PROPOSED_PRICES, type PlanId } from "@/lib/plans";
 export async function buyPlan(_: FormState, form: FormData): Promise<FormState> {
   const s = await requireSession();
   if (s.role === "member") return { error: "Only an owner or admin can change the plan." };
-  if (!s.user.emailVerifiedAt) return { error: "Confirm your email address first." };
+  if (!emailOk(s)) return { error: "Confirm your email address first." };
   const plan = String(form.get("plan") ?? "") as PlanId;
   const months = Number(form.get("months"));
   let url: string;

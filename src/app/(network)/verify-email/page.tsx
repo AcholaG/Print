@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { verifyEmail } from "@/app/actions/auth";
 import { Submit } from "@/components/forms/Form";
 
-export const metadata: Metadata = { title: "Confirm your email | Print", robots: { index: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { title: "Confirm your email | Printopia", robots: { index: false }, referrer: "no-referrer" };
 
 /** A button, not an automatic GET: link scanners in mail systems open links and must not use the token. */
 export default async function VerifyEmailPage({ searchParams }: { searchParams: Promise<{ token?: string; done?: string; invalid?: string }> }) {

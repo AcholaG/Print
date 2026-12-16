@@ -5,7 +5,7 @@ import { sniffImage } from "@/lib/media";
 
 /**
  * Private documents (verification evidence). Stored in the database, never in the public bucket, and served only
- * to Print admins through /admin/files/<id>. PDF, JPEG, PNG or WebP, detected from the bytes; 5 MB at most.
+ * to Printopia admins through /admin/files/<id>. PDF, JPEG, PNG or WebP, detected from the bytes; 5 MB at most.
  */
 export const MAX_DOC_BYTES = 5 * 1024 * 1024;
 

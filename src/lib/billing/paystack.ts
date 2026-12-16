@@ -7,7 +7,7 @@ import { appUrl } from "@/lib/email";
 import { PAID, PLANS, planPrices, type PlanId } from "@/lib/plans";
 
 /**
- * Plan payments through Paystack (Print's own Paystack business; secret in PAYSTACK_SECRET_KEY).
+ * Plan payments through Paystack (Printopia's own Paystack business; secret in PAYSTACK_SECRET_KEY).
  *
  * A payment is recorded only after Paystack's verify API confirms it (reference, amount and currency must match
  * what we asked for). Verification runs from the return URL, the signed webhook, and the hourly cron for pending

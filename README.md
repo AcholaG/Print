@@ -1,6 +1,6 @@
-# Print — printing industry network
+# Printopia — printing industry network
 
-Print is a provisional brand for a digital network connecting printing businesses, suppliers and clients (companies, institutions and individuals) across East Africa.
+Printopia is a provisional brand for a digital network connecting printing businesses, suppliers and clients (companies, institutions and individuals) across East Africa.
 
 ## Local development
 
@@ -35,8 +35,11 @@ Same setup as Industrial Journal and DGL: OpenNext on Cloudflare Workers (`wrang
 4. `npm run deploy`
 5. Make yourself an admin: sign up on the site, then `DATABASE_URL=<neon url> npm run admin:grant -- you@example.com`.
 
+Live (temporary address): https://printopia.g2achola.workers.dev. Until email sending is set up, `REQUIRE_EMAIL_CONFIRMATION` is "0"
+in `wrangler.jsonc`; set it back to "1" with `RESEND_API_KEY`.
+
 The cron runs hourly (`7 * * * *`) so Neon can scale to zero between runs. Never load sample data into production.
 
 ## Next milestones
 
-See "Still to do" in docs/PRODUCT.md. Keep the brand provisional.
+See "Still to do" in docs/PRODUCT.md. Brand: Printopia; logo files in docs/brand/

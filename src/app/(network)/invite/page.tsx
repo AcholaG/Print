@@ -4,7 +4,7 @@ import { AcceptInviteForm } from "@/components/forms/TeamForms";
 import { getSession } from "@/lib/auth";
 import { invitationByToken } from "@/lib/team";
 
-export const metadata: Metadata = { title: "Join a team | Print", robots: { index: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { title: "Join a team | Printopia", robots: { index: false }, referrer: "no-referrer" };
 
 export default async function InvitePage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const token = (await searchParams).token ?? "";

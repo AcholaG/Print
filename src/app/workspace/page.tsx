@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Notice } from "@/components/ui";
 import { ACCOUNT, CAN_POST, canPublish, hasListings, OPPORTUNITY, opportunityKinds } from "@/lib/accounts";
-import { requireSession } from "@/lib/auth";
+import { emailConfirmationRequired, requireSession } from "@/lib/auth";
 import { listPosts } from "@/lib/data/feed";
 import { listProducts } from "@/lib/data/misc";
 import { bidsBy, isOpen, matchedFor, postedBy } from "@/lib/data/opportunities";
@@ -34,12 +34,12 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   if (soon.length) attention.push({ text: `${plural(soon.length, "opportunity", "opportunities")} you could ${kind === "supplier" ? "quote" : "bid"} on close within three days`, area: "Win work", href: `/opportunities/${soon[0].op.id}` });
   for (const p of posted.filter((p) => p.op.status === "awarded" && !p.op.completedAt)) attention.push({ text: `Mark “${p.op.title}” completed when the work is delivered`, area: "Delivery", href: `/workspace/requests/${p.op.id}` });
   for (const p of posted.filter((p) => p.op.completedAt && !p.reviewed)) attention.push({ text: `Rate the business that delivered “${p.op.title}”`, area: "Review", href: `/workspace/requests/${p.op.id}#review`, warn: true });
-  if (!s.user.emailVerifiedAt) attention.push({ text: "Confirm your email address to post and bid", area: "Account", href: "/workspace/account", warn: true });
+  if (!s.user.emailVerifiedAt && emailConfirmationRequired()) attention.push({ text: "Confirm your email address to post and bid", area: "Account", href: "/workspace/account", warn: true });
   if (!profileDone) attention.push({ text: "Complete your profile so others know who you are", area: "Profile", href: "/workspace/profile" });
 
   const steps = [
     { done: profileDone, text: kind === "individual" ? "Add a short description" : "Describe your business and services", href: "/workspace/profile" },
-    { done: !!s.user.emailVerifiedAt, text: "Confirm your email address", href: "/workspace/account" },
+    ...(emailConfirmationRequired() ? [{ done: !!s.user.emailVerifiedAt, text: "Confirm your email address", href: "/workspace/account" }] : []),
     ...(canPublish(kind) ? [{ done: posts.length > 0, text: kind === "corporate" ? "Introduce your organization on the feed" : "Post your work or capacity on the feed", href: "/workspace/posts/new" }] : []),
     ...(CAN_POST[kind].length ? [{ done: posted.length > 0, text: `Post your first ${OPPORTUNITY[CAN_POST[kind][0]].label.toLowerCase()}`, href: "/workspace/requests/new" }] : []),
     ...(bidKinds.length ? [{ done: sent.length > 0, text: `Send your first ${kind === "supplier" ? "quotation" : "bid or quotation"}`, href: kind === "supplier" ? "/suppliers?tab=requests" : "/jobs" }] : []),
@@ -62,11 +62,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const create = CAN_POST[kind];
   return (
     <>
-      {sp.welcome ? <Notice>Welcome to Print. Your {ACCOUNT[kind].label.toLowerCase()} account is ready.</Notice> : null}
+      {sp.welcome ? <Notice>Welcome to Printopia. Your {ACCOUNT[kind].label.toLowerCase()} account is ready.</Notice> : null}
       {sp.saved ? <Notice>Profile saved.</Notice> : null}
       {sp.reset ? <Notice>Password changed. You are signed in.</Notice> : null}
       {sp.joined ? <Notice>Welcome to {s.org.name}. You can now post, quote and message for the team.</Notice> : null}
-      {sp.welcome && !s.user.emailVerifiedAt ? <Notice tone="warn">We sent a confirmation link to {s.user.email}. Confirm it to post and quote.</Notice> : null}
+      {sp.welcome && !s.user.emailVerifiedAt && emailConfirmationRequired() ? <Notice tone="warn">We sent a confirmation link to {s.user.email}. Confirm it to post and quote.</Notice> : null}
       <header className="ws-hero">
         <div>
           <span className="label">{ACCOUNT[kind].label} · {ACCOUNT[kind].portal}</span>

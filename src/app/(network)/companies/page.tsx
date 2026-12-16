@@ -6,7 +6,7 @@ import { ACCOUNT, type OrgKind } from "@/lib/accounts";
 import { listOrgs } from "@/lib/data/orgs";
 import { clean, type Search } from "@/lib/viewer";
 
-export const metadata: Metadata = { title: "Company directory | Print" };
+export const metadata: Metadata = { title: "Company directory | Printopia" };
 const tabs: OrgKind[] = ["printer", "supplier", "corporate"];
 
 export default async function CompaniesPage({ searchParams }: { searchParams: Search }) {

@@ -5,7 +5,7 @@ import { WorkspaceNav } from "@/components/workspace/WorkspaceNav";
 import { requireSession } from "@/lib/auth";
 import "./workspace.css";
 
-export const metadata: Metadata = { title: "Workspace | Print", robots: { index: false } };
+export const metadata: Metadata = { title: "Workspace | Printopia", robots: { index: false } };
 
 export default async function WorkspaceLayout({ children }: { children: ReactNode }) {
   const s = await requireSession();

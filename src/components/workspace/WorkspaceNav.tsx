@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { sql } from "drizzle-orm";
 import { Icon } from "./Icon";
+import { LogoMark } from "@/components/Logo";
 import { WsLinks, type WsItem } from "./WsLinks";
 import { signOut } from "@/app/actions/auth";
 import { db } from "@/db";
@@ -42,7 +43,7 @@ export async function WorkspaceNav({ s }: { s: Session }) {
   return (
     <aside className="ws-side" aria-label={ACCOUNT[kind].portal}>
       <div className="ws-nav-brand">
-        <span className="ws-nav-mark" aria-hidden="true">P</span>
+        <LogoMark size={34} />
         <span><b>{ACCOUNT[kind].portal}</b><small>{s.org.name}</small></span>
       </div>
       <input type="checkbox" id="ws-menu" className="ws-menu-check" />

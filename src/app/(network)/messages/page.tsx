@@ -7,7 +7,7 @@ import { messagesFor, orgChoices } from "@/lib/data/misc";
 import { timeAgo } from "@/lib/format";
 import type { Search } from "@/lib/viewer";
 
-export const metadata: Metadata = { title: "Messages | Print", robots: { index: false } };
+export const metadata: Metadata = { title: "Messages | Printopia", robots: { index: false } };
 
 export default async function MessagesPage({ searchParams }: { searchParams: Search }) {
   const s = await requireSession();
@@ -18,7 +18,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
   const all = [...choices, ...extra.filter((e, i) => extra.findIndex((x) => x.id === e.id) === i)];
   return (
     <>
-      <PageIntro eyebrow="Messages" title="Messages" subtitle="Direct messages between organizations on Print." />
+      <PageIntro eyebrow="Messages" title="Messages" subtitle="Direct messages between organizations on Printopia." />
       {sp.sent ? <Notice>Message sent.</Notice> : null}
       <MessageForm choices={all} to={sp.to} />
       {list.length ? list.map(({ m, from, to }) => {

@@ -9,7 +9,7 @@ import { listProducts } from "@/lib/data/misc";
 import { listOpen } from "@/lib/data/opportunities";
 import { clean, viewerContext, type Search } from "@/lib/viewer";
 
-export const metadata: Metadata = { title: "Supplier marketplace | Print" };
+export const metadata: Metadata = { title: "Supplier marketplace | Printopia" };
 
 export default async function SuppliersPage({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;

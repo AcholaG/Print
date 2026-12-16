@@ -14,7 +14,7 @@ export function SaveButton({ type, id, saved, back, label }: { type: "post" | "o
   );
 }
 
-/** "Report" disclosure: a plain form, so it works without JavaScript. Reports go to Print staff at /admin/reports. */
+/** "Report" disclosure: a plain form, so it works without JavaScript. Reports go to Printopia staff at /admin/reports. */
 export function ReportButton({ type, id, back }: { type: "post" | "opportunity" | "review" | "organization"; id: string; back: string }) {
   return (
     <details className="report">

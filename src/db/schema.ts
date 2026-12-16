@@ -7,7 +7,7 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () =>
 // (companies, institutions, Industrial Journal manufacturers) or an individual client's personal profile.
 export const orgKind = pgEnum("org_kind", ["printer", "supplier", "corporate", "individual"]);
 export const memberRole = pgEnum("member_role", ["owner", "admin", "member"]);
-// Where a record came from: created on Print, or sent by a partner platform (Industrial Journal).
+// Where a record came from: created on Printopia, or sent by a partner platform (Industrial Journal).
 export const recordSource = pgEnum("record_source", ["print", "industrial_journal"]);
 export const opportunityKind = pgEnum("opportunity_kind", ["print_job", "tender", "trade_printing", "supply_request"]);
 export const opportunityStatus = pgEnum("opportunity_status", ["open", "closed", "awarded", "cancelled"]);

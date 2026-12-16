@@ -10,7 +10,7 @@ import { featuredOrgs, listOrgs, topPrinters } from "@/lib/data/orgs";
 import { logoUrl } from "@/lib/media-url";
 import { viewerContext } from "@/lib/viewer";
 
-export const metadata: Metadata = { title: "Print | The business of print, connected", description: "Tenders, print jobs, printing businesses and suppliers across East Africa." };
+export const metadata: Metadata = { title: "Printopia | The business of print, connected", description: "Tenders, print jobs, printing businesses and suppliers across East Africa." };
 
 export default async function DiscoverPage() {
   const { s, viewer, saved } = await viewerContext();
@@ -37,7 +37,7 @@ export default async function DiscoverPage() {
       <Section title="New print jobs" href="/jobs" rows={jobs} empty="No open print jobs yet." viewer={viewer} saved={saved} />
 
       <div className="split section-heading"><h2>Top printing businesses</h2><Link className="text-btn" href="/companies?tab=printer">All printers <ArrowUpRight size={15} /></Link></div>
-      <p className="muted small">Ranked by jobs completed on Print in the last 180 days, then average rating, then number of ratings.</p>
+      <p className="muted small">Ranked by jobs completed on Printopia in the last 180 days, then average rating, then number of ratings.</p>
       {printers.length ? (
         <ol className="card ranked">{printers.map(({ org, jobs, rating, ratings, raters }, i) => (
           <li key={org.id}><span className="rank">{i + 1}</span><Avatar name={org.name} kind={org.kind} src={logoUrl(org.logoKey)} /><span className="grow"><Link className="plain-link strong" href={`/companies/${org.slug}`}>{org.name}</Link><small className="muted">{org.location} · {org.services.slice(0, 3).join(", ")}</small></span><Reputation jobs={jobs} rating={rating} ratings={ratings} raters={raters} compact /></li>

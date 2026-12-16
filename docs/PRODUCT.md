@@ -1,6 +1,6 @@
 # Product
 
-Print links printing businesses across Nairobi and East Africa in one professional network. Businesses keep a portal
+Printopia links printing businesses across Nairobi and East Africa in one professional network. Businesses keep a portal
 and post their work; clients post jobs and tenders; printing businesses bid; suppliers sell to printers. Everyone
 interacts on a feed.
 
@@ -28,14 +28,14 @@ Every account acts through an organization; an individual's organization is thei
 - Award is a conditional update (once only, by the owner, on an open or closed opportunity) in the same transaction that marks the other bids not selected.
 - Money is integer minor units (cents). Dates are Nairobi dates.
 - Reputation works like Fiverr and Upwork, with no followers: jobs completed (awarded work the buyer marked completed), average rating, number of ratings and number of different clients who rated. One 1–5 star review per completed job, by the buyer. "Top printing businesses" ranks by jobs completed in the last 180 days, then average rating, then number of ratings. No invented figures.
-- "Business verified by Print" only after staff approve a verification request (`organizations.verified_at`).
+- "Business verified by Printopia" only after staff approve a verification request (`organizations.verified_at`).
 - Paid plans are extras, never limits: posting, quoting and bidding are free and unlimited. Featured placement is labelled and never changes the rankings. Prices are proposed and editable at /admin/plans.
 - A confirmed email is needed to post, quote and message. Suspended organizations disappear from the network.
 - Public government tenders are not taken over: link to official submission channels.
 
 ## Industrial Journal integration
 
-Built on Print's side; see `docs/INTEGRATION-IJ.md` for the API, events and what IJ still has to add.
+Built on Printopia's side; see `docs/INTEGRATION-IJ.md` for the API, events and what IJ still has to add.
 
 ## Built
 
@@ -45,6 +45,6 @@ with Paystack and profile statistics, the IJ integration, and the Cloudflare Wor
 
 ## Still to do
 
-- Deploy: create the Print database on Neon (or point to the existing one), set the Worker secrets, deploy.
+- Deploy: create the Printopia database on Neon (or point to the existing one), set the Worker secrets, deploy.
 - The IJ side of the integration (in the IJ repository).
-- A real sending domain for email (Resend) and Print's own Paystack keys.
+- A real sending domain for email (Resend) and Printopia's own Paystack keys.

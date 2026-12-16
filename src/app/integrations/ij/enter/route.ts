@@ -8,7 +8,7 @@ import { checkLink } from "@/lib/integrations/sso";
 
 export const dynamic = "force-dynamic";
 
-/** Opens a signed single-use link from Industrial Journal and lands the user in their Print procurement portal. */
+/** Opens a signed single-use link from Industrial Journal and lands the user in their Printopia procurement portal. */
 export async function GET(req: Request) {
   const link = ijEnabled() ? checkLink(new URL(req.url).searchParams) : null;
   if (!link) return NextResponse.redirect(appUrl("/sign-in?link=expired"), 303);

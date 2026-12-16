@@ -20,7 +20,7 @@ export default async function StatsPage() {
   ];
   return (
     <>
-      <PageHead title="Statistics" intro="The last 30 days. Counts from Print’s own records; nothing is estimated." />
+      <PageHead title="Statistics" intro="The last 30 days. Counts from Printopia’s own records; nothing is estimated." />
       <ul className="ws-kpis">{tiles.map((k) => <li key={k.label}><div><span className="ws-kpi-label">{k.label}</span><b>{k.value}</b><span className="ws-kpi-sub">{k.sub}</span></div></li>)}</ul>
       <section className="ws-panel">
         <h2>Profile views by day</h2>

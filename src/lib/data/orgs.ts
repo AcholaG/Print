@@ -47,7 +47,7 @@ export async function reviewsOf(orgId: string, limit = 20) {
 }
 
 /**
- * Top printing businesses: jobs completed on Print in the last 180 days, then average rating, then number of
+ * Top printing businesses: jobs completed on Printopia in the last 180 days, then average rating, then number of
  * ratings. All three come from our own records; nothing is estimated.
  */
 export async function topPrinters(limit = 5) {

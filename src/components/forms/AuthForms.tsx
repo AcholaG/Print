@@ -16,7 +16,7 @@ export function SignInForm({ next }: { next?: string }) {
       <Field label="Password"><input name="password" type="password" autoComplete="current-password" required /></Field>
       <Submit>Sign in</Submit>
       <p className="muted small"><Link href="/forgot-password">Forgot your password?</Link></p>
-      <p className="muted small">New to Print? <Link href="/sign-up">Create an account</Link></p>
+      <p className="muted small">New to Printopia? <Link href="/sign-up">Create an account</Link></p>
     </form>
   );
 }

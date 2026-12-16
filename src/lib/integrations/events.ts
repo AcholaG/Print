@@ -6,7 +6,7 @@ import { db } from "@/db";
  * Outbound events for Industrial Journal tenders, queued in integration_events and delivered by the cron
  * (lib/integrations/deliver.ts) with retries. Payloads carry references only: IJ must read the tender's bids
  * back through the signed API before acting. Each insert is a single statement and only matches IJ-sourced
- * opportunities, so calling these for ordinary Print opportunities does nothing.
+ * opportunities, so calling these for ordinary Printopia opportunities does nothing.
  */
 export async function onBidSubmitted(op: { id: string; source: string }, bidId: string) {
   if (op.source !== "industrial_journal") return;

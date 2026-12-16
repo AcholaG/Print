@@ -1,7 +1,7 @@
-// Request signing between Print and Industrial Journal (both directions). The same scheme as Industrial Journal's
-// lib/dgl-sign.ts, so one implementation on each side covers DGL and Print: keep them in step.
+// Request signing between Printopia and Industrial Journal (both directions). The same scheme as Industrial Journal's
+// lib/dgl-sign.ts, so one implementation on each side covers DGL and Printopia: keep them in step.
 //
-//   x-dgl-source:    industrial-journal (requests from IJ) | print (requests from Print)
+//   x-dgl-source:    industrial-journal (requests from IJ) | print (requests from Printopia)
 //   x-dgl-timestamp: Unix time in seconds
 //   x-dgl-signature: v1=<hex HMAC-SHA256 of "<timestamp>.<METHOD> <path>.<body>" with the shared secret>
 import { createHmac, timingSafeEqual } from "node:crypto";

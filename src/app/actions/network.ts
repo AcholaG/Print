@@ -5,7 +5,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { canBid, canPost, canPublish, currencies, hasListings, OPPORTUNITY, productCategories, regions, type OpportunityKind } from "@/lib/accounts";
-import { getSession, requireSession, type Session } from "@/lib/auth";
+import { emailOk, getSession, requireSession, type Session } from "@/lib/auth";
 import { onBidSubmitted } from "@/lib/integrations/events";
 import { awardOpportunity, completeAwarded, setOpportunityState } from "@/lib/workflow";
 import { notifyMessage, notifyNewBid, notifyReview } from "@/lib/notify";
@@ -19,7 +19,7 @@ const uuid = z.string().uuid();
 /** Writing to the network needs a confirmed email and an organization that isn't suspended. */
 function gateWrite(s: Session) {
   if (s.org.suspendedAt) return "This account is suspended. Contact support if you think this is a mistake.";
-  if (!s.user.emailVerifiedAt) return "Confirm your email address first: open Account in your workspace to resend the link.";
+  if (!emailOk(s)) return "Confirm your email address first: open Account in your workspace to resend the link.";
   return null;
 }
 const back = (form: FormData, fallback: string) => {

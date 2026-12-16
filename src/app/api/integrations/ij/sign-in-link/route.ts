@@ -16,10 +16,10 @@ const schemaIn = z.object({
 });
 
 /**
- * A one-time link that signs an IJ user into their manufacturer's Print portal. IJ has already confirmed the user's
- * email and their place in the company. The Print login is created on first use (with a random password; the user can
+ * A one-time link that signs an IJ user into their manufacturer's Printopia portal. IJ has already confirmed the user's
+ * email and their place in the company. The Printopia login is created on first use (with a random password; the user can
  * set one with "Forgot your password?"). Each login belongs to one organization, so an address already used by a
- * different Print account is refused.
+ * different Printopia account is refused.
  */
 export async function POST(req: Request) {
   const r = await readSigned(req);
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   const { email, name } = p.data.user;
   let [user] = await db.select({ id: schema.users.id, orgId: schema.memberships.orgId }).from(schema.users)
     .leftJoin(schema.memberships, eq(schema.memberships.userId, schema.users.id)).where(sql`lower(${schema.users.email}) = ${email}`).limit(1);
-  if (user && user.orgId && user.orgId !== org.id) return bad("this email belongs to another Print account", 409);
+  if (user && user.orgId && user.orgId !== org.id) return bad("this email belongs to another Printopia account", 409);
   if (!user) {
     const passwordHash = await hashPassword(newToken());
     const [owners] = (await db.execute(sql`select count(*)::int as n from memberships where org_id = ${org.id}`)).rows as { n: number }[];

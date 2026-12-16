@@ -14,7 +14,7 @@ const BID_STATUS = { submitted: "Sent", withdrawn: "Withdrawn", awarded: "Awarde
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const row = await opportunity((await params).id);
-  return row ? { title: `${row.op.title} | Print`, description: row.op.specifications.slice(0, 160) } : {};
+  return row ? { title: `${row.op.title} | Printopia`, description: row.op.specifications.slice(0, 160) } : {};
 }
 
 export default async function OpportunityPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Search }) {
@@ -23,7 +23,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
   if (!row) notFound();
   const { op, owner } = row;
   const { s, saved } = await viewerContext();
-  // Hidden by moderation or owner suspended: only the owner and Print staff can still open it.
+  // Hidden by moderation or owner suspended: only the owner and Printopia staff can still open it.
   if ((op.hiddenAt || owner.suspendedAt) && s?.org.id !== op.orgId && !s?.user.isAdmin) notFound();
   const meta = OPPORTUNITY[op.kind];
   const mine = s?.org.id === op.orgId;
@@ -33,8 +33,8 @@ export default async function OpportunityPage({ params, searchParams }: { params
   return (
     <>
       <p className="crumbs"><Link href={meta.path}>{meta.plural}</Link> / {op.title}</p>
-      {sp.reported ? <Notice>Thank you. Print staff will review your report.</Notice> : null}
-      {op.hiddenAt ? <Notice tone="warn">Hidden from the network by Print moderation.</Notice> : null}
+      {sp.reported ? <Notice>Thank you. Printopia staff will review your report.</Notice> : null}
+      {op.hiddenAt ? <Notice tone="warn">Hidden from the network by Printopia moderation.</Notice> : null}
       {sp.sent ? <Notice>Your {meta.bidLabel} was sent. Only {owner.name} can see it.</Notice> : null}
       <article className="card job">
         <div className="split"><span className="tag">{meta.label}{op.source === "industrial_journal" ? " · via Industrial Journal" : ""}</span>{s ? <span className="inline-actions"><SaveButton type="opportunity" id={op.id} saved={saved.has(op.id)} back={`/opportunities/${op.id}`} />{!mine ? <ReportButton type="opportunity" id={op.id} back={`/opportunities/${op.id}`} /> : null}</span> : null}</div>

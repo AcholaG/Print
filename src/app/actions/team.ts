@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { requireSession } from "@/lib/auth";
+import { emailOk, requireSession } from "@/lib/auth";
 import { hashPassword } from "@/lib/auth/password";
 import { createSession } from "@/lib/auth/session";
 import { hashToken } from "@/lib/auth/token";
@@ -21,7 +21,7 @@ export async function inviteMember(_: FormState, form: FormData): Promise<FormSt
   const s = await requireSession();
   if (s.org.kind === "individual") return { error: "Personal accounts don't have teams." };
   if (!canManage(s)) return { error: "Only an owner or admin can invite people." };
-  if (!s.user.emailVerifiedAt) return { error: "Confirm your own email address first." };
+  if (!emailOk(s)) return { error: "Confirm your own email address first." };
   const v = { email: String(form.get("email") ?? ""), role: String(form.get("role") ?? "member") };
   const p = inviteSchema.safeParse(v);
   if (!p.success) return { errors: fieldErrors(p.error), values: v };
@@ -29,7 +29,7 @@ export async function inviteMember(_: FormState, form: FormData): Promise<FormSt
   const seats = currentPlan(s.org).teamSeats;
   const [{ used }] = (await db.execute(sql`select (select count(*) from memberships where org_id = ${s.org.id}) + (select count(*) from invitations where org_id = ${s.org.id} and accepted_at is null and expires_at > now() and lower(email) <> ${p.data.email}) as used`)).rows as { used: string }[];
   if (Number(used) >= seats) return { error: `Your plan includes ${seats} team members (including pending invitations). A paid plan adds more; see Plan.` , values: v };
-  if (existing) return { errors: { email: "This email already has a login on Print. Each login belongs to one organization, so ask them to use another address." }, values: v };
+  if (existing) return { errors: { email: "This email already has a login on Printopia. Each login belongs to one organization, so ask them to use another address." }, values: v };
   try { await createInvitation(s, p.data.email, p.data.role); } catch { return { error: "We couldn't send the invitation email. Try again shortly." } }
   revalidatePath("/workspace/team");
   return { values: { sent: p.data.email } };
@@ -104,7 +104,7 @@ export async function acceptInvitation(_: FormState, form: FormData): Promise<Fo
     userId = (res.rows[0] as { user_id: string } | undefined)?.user_id;
   } catch (e) {
     // Unique email: someone registered this address after the invitation was sent.
-    if (String((e as { code?: string })?.code ?? (e as { cause?: { code?: string } })?.cause?.code) === "23505") return { error: "This email already has a login on Print." };
+    if (String((e as { code?: string })?.code ?? (e as { cause?: { code?: string } })?.cause?.code) === "23505") return { error: "This email already has a login on Printopia." };
     throw e;
   }
   if (!userId) return { error: "This invitation has expired or was already used. Ask for a new one." };

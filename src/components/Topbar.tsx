@@ -1,14 +1,15 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bookmark, Menu, Printer, Search } from "lucide-react";
+import { Bookmark, Menu, Search } from "lucide-react";
+import { LogoMark } from "@/components/Logo";
 import { initials } from "@/lib/format";
 
 export function Topbar({ account, menu = false, search = true }: { account: { name: string } | null; menu?: boolean; search?: boolean }) {
   return (
     <header className="topbar">
       {menu ? <label htmlFor="nav-toggle" className="icon-btn mobile-menu" aria-label="Open navigation"><Menu /></label> : null}
-      <Link className="brand" href="/"><span className="brand-mark"><Printer size={23} /></span>Print<span className="brand-dot">.</span></Link>
+      <Link className="brand" href="/"><LogoMark className="brand-logo" size={36} />Printopia</Link>
       {search ? <SearchBox /> : <div className="grow" />}
       <div className="header-end">
         {account ? (

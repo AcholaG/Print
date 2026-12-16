@@ -9,7 +9,7 @@ import { listPosts } from "@/lib/data/feed";
 import { listOpen } from "@/lib/data/opportunities";
 import { clean, viewerContext, type Search } from "@/lib/viewer";
 
-export const metadata: Metadata = { title: "Industry feed | Print" };
+export const metadata: Metadata = { title: "Industry feed | Printopia" };
 
 export default async function FeedPage({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;
@@ -22,7 +22,7 @@ export default async function FeedPage({ searchParams }: { searchParams: Search 
   return (
     <>
       <PageIntro eyebrow="Industry feed" title="Industry feed" subtitle="Work, capacity, stock and news from across the industry." action={publisher ? <Link className="primary" href="/workspace/posts/new"><Plus size={18} />Create post</Link> : null} />
-      {sp.reported ? <Notice>Thank you. Print staff will review your report.</Notice> : null}
+      {sp.reported ? <Notice>Thank you. Printopia staff will review your report.</Notice> : null}
       <Filters tabs={[{ value: "", label: "All" }, ...Object.entries(POST_KINDS).map(([value, label]) => ({ value, label })), { value: "opportunities", label: "Opportunities" }]} location={false} />
       {publisher && sp.tab !== "opportunities" ? (
         <div className="card composer">

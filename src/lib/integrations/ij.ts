@@ -8,9 +8,9 @@ import { slugify, today } from "@/lib/format";
 import { IJ_SOURCE, verify } from "./sign";
 
 /**
- * Industrial Journal (IJ) integration, Print side. IJ manufacturers post tenders to Print's printing businesses;
- * bidding happens on Print. IJ can show the bids and award from its own Workspace (through this signed API), and
- * each manufacturer also has a linked Print procurement portal (signed single-use sign-in links).
+ * Industrial Journal (IJ) integration, Printopia side. IJ manufacturers post tenders to Printopia's printing businesses;
+ * bidding happens on Printopia. IJ can show the bids and award from its own Workspace (through this signed API), and
+ * each manufacturer also has a linked Printopia procurement portal (signed single-use sign-in links).
  *
  * Every request is signed with IJ_SHARED_SECRET (lib/integrations/sign.ts, the scheme of IJ's lib/dgl-sign.ts).
  * Records from IJ carry source = 'industrial_journal' and IJ's reference in external_ref.
@@ -56,7 +56,7 @@ export const tenderSchema = z.object({
 
 const regionOr = (v?: string) => (v && (regions as string[]).includes(v) ? v : "Nairobi, Kenya");
 
-/** The Print organization for an IJ manufacturer (a corporate client), created on first use. */
+/** The Printopia organization for an IJ manufacturer (a corporate client), created on first use. */
 export async function upsertManufacturer(m: z.infer<typeof manufacturerSchema>) {
   const o = schema.organizations;
   const [existing] = await db.select({ id: o.id, slug: o.slug, suspendedAt: o.suspendedAt }).from(o)

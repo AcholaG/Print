@@ -15,7 +15,7 @@ export function VerificationForm() {
         <Field label="Business registration number" error={e.registrationNumber}><input name="registrationNumber" required maxLength={60} defaultValue={v?.registrationNumber} /></Field>
         <Field label="Tax PIN (optional)" error={e.taxPin} hint="e.g. KRA PIN in Kenya"><input name="taxPin" maxLength={30} defaultValue={v?.taxPin} /></Field>
       </div>
-      <Field label="Registration certificate" error={e.document} hint="PDF, JPEG, PNG or WebP, up to 5 MB. Only Print staff can open it."><input name="document" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required /></Field>
+      <Field label="Registration certificate" error={e.document} hint="PDF, JPEG, PNG or WebP, up to 5 MB. Only Printopia staff can open it."><input name="document" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required /></Field>
       <Field label="Anything we should know (optional)" error={e.note}><textarea name="note" rows={3} maxLength={1000} defaultValue={v?.note} /></Field>
       <Submit>Send for review</Submit>
     </form>

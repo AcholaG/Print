@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ResetPasswordForm } from "@/components/forms/AuthForms";
 import { tokenValid } from "@/lib/email/account";
 
-export const metadata: Metadata = { title: "Choose a new password | Print", robots: { index: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { title: "Choose a new password | Printopia", robots: { index: false }, referrer: "no-referrer" };
 export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const token = (await searchParams).token ?? "";
   if (!(await tokenValid(token, "reset_password"))) return (

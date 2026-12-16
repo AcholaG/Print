@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { requireAdmin, requireSession } from "@/lib/auth";
+import { emailOk, requireAdmin, requireSession } from "@/lib/auth";
 import { fieldErrors, type FormState } from "@/lib/forms";
 import { filesFrom } from "@/lib/media";
 import { notifyVerification } from "@/lib/notify";
@@ -12,7 +12,7 @@ import { DocumentError, storeDocument } from "@/lib/private-files";
 
 const uuid = z.string().uuid();
 
-// ---- Business verification (requested by an owner or admin; decided by Print staff) -----------------------------------
+// ---- Business verification (requested by an owner or admin; decided by Printopia staff) -----------------------------------
 const verifySchema = z.object({
   registrationNumber: z.string().trim().min(3, "Enter the registration number.").max(60),
   taxPin: z.string().trim().max(30),
@@ -23,7 +23,7 @@ export async function requestVerification(_: FormState, form: FormData): Promise
   const s = await requireSession();
   if (s.org.kind === "individual") return { error: "Verification is for businesses and organizations." };
   if (s.role === "member") return { error: "Only an owner or admin can request verification." };
-  if (!s.user.emailVerifiedAt) return { error: "Confirm your email address first." };
+  if (!emailOk(s)) return { error: "Confirm your email address first." };
   if (s.org.verifiedAt) return { error: "This organization is already verified." };
   const v = { registrationNumber: String(form.get("registrationNumber") ?? ""), taxPin: String(form.get("taxPin") ?? ""), note: String(form.get("note") ?? "") };
   const p = verifySchema.safeParse(v);

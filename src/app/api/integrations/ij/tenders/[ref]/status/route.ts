@@ -5,7 +5,7 @@ import { completeAwarded, setOpportunityState } from "@/lib/workflow";
 
 export const dynamic = "force-dynamic";
 
-/** Close, reopen or cancel a tender, or mark the awarded work completed (which lets the manufacturer review it on Print). */
+/** Close, reopen or cancel a tender, or mark the awarded work completed (which lets the manufacturer review it on Printopia). */
 export async function POST(req: Request, { params }: { params: Promise<{ ref: string }> }) {
   const r = await readSigned(req);
   if (r instanceof NextResponse) return r;

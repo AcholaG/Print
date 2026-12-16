@@ -5,7 +5,7 @@ import { awardOpportunity } from "@/lib/workflow";
 
 export const dynamic = "force-dynamic";
 
-/** Award from the IJ Workspace: the same rule as awarding on Print (once, a submitted bid, open or closed tender). */
+/** Award from the IJ Workspace: the same rule as awarding on Printopia (once, a submitted bid, open or closed tender). */
 export async function POST(req: Request, { params }: { params: Promise<{ ref: string }> }) {
   const r = await readSigned(req);
   if (r instanceof NextResponse) return r;

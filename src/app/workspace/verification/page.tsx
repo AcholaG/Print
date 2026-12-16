@@ -16,7 +16,7 @@ export default async function VerificationPage({ searchParams }: { searchParams:
   const pending = history.some((h) => h.status === "pending");
   return (
     <>
-      <PageHead title="Verification" intro="Print staff check your registration details against your document. Verified businesses show “Business verified by Print” on their profile. It confirms the business is registered; it isn’t a guarantee of quality." />
+      <PageHead title="Verification" intro="Printopia staff check your registration details against your document. Verified businesses show “Business verified by Printopia” on their profile. It confirms the business is registered; it isn’t a guarantee of quality." />
       {sp.sent ? <Notice>Sent. We’ll email you when it has been reviewed.</Notice> : null}
       {s.org.verifiedAt ? <section className="ws-panel"><h2>Verified</h2><p>{s.org.name} was verified on {formatDate(s.org.verifiedAt)}.</p></section>
         : pending ? <section className="ws-panel"><h2>Under review</h2><p>Your request is waiting for review.</p></section>

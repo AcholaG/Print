@@ -1,7 +1,7 @@
 import { getSession } from "@/lib/auth";
 import { readDocument } from "@/lib/private-files";
 
-/** Verification documents: Print staff only, always downloaded (never rendered inline on our origin). */
+/** Verification documents: Printopia staff only, always downloaded (never rendered inline on our origin). */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await getSession();
   if (!s?.user.isAdmin) return new Response("Not found", { status: 404 });

@@ -3,7 +3,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { ijSecret } from "./ij";
 
 /**
- * Signed single-use sign-in links into a manufacturer's linked Print portal. IJ asks for one (signed API call) for
+ * Signed single-use sign-in links into a manufacturer's linked Printopia portal. IJ asks for one (signed API call) for
  * a signed-in IJ user; the link works once (integration_nonces) and for two minutes.
  */
 export const LINK_SECONDS = 120;

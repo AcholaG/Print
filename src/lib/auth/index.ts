@@ -22,9 +22,16 @@ export async function requireKind(...kinds: OrgKind[]): Promise<Session> {
   return s;
 }
 
-/** Print staff only (users.is_admin, granted with `npm run admin:grant -- <email>`). Everyone else gets a 404. */
+/** Printopia staff only (users.is_admin, granted with `npm run admin:grant -- <email>`). Everyone else gets a 404. */
 export async function requireAdmin(): Promise<Session> {
   const s = await requireSession();
   if (!s.user.isAdmin) notFound();
   return s;
 }
+
+/**
+ * Whether posting, quoting, messaging, inviting and buying need a confirmed email. Turn it off
+ * (REQUIRE_EMAIL_CONFIRMATION=0) only while no real email can be sent; notifications still go only to confirmed addresses.
+ */
+export const emailConfirmationRequired = () => process.env.REQUIRE_EMAIL_CONFIRMATION !== "0";
+export const emailOk = (s: Session) => !!s.user.emailVerifiedAt || !emailConfirmationRequired();

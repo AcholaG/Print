@@ -6,7 +6,7 @@ import { listPosts, savedIds } from "@/lib/data/feed";
 import { listOpen } from "@/lib/data/opportunities";
 import { viewerContext } from "@/lib/viewer";
 
-export const metadata: Metadata = { title: "Saved | Print", robots: { index: false } };
+export const metadata: Metadata = { title: "Saved | Printopia", robots: { index: false } };
 
 export default async function SavedPage() {
   const s = await requireSession();

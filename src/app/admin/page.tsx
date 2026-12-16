@@ -24,7 +24,7 @@ export default async function AdminOverview() {
   ];
   return (
     <>
-      <PageHead title="Admin" intro="Moderation, verification and plans. Every figure is a count from Print’s own records." />
+      <PageHead title="Admin" intro="Moderation, verification and plans. Every figure is a count from Printopia’s own records." />
       <ul className="ws-kpis">{tiles.map((k) => <li key={k.label} className={k.hot ? "hot" : ""}><Link href={k.href}><span className="ws-kpi-label">{k.label}</span><b>{k.value}</b><span className="ws-kpi-sub">{k.sub}</span></Link></li>)}</ul>
     </>
   );

@@ -1,4 +1,4 @@
-// Make an existing login a Print admin:  npm run admin:grant -- someone@example.com
+// Make an existing login a Printopia admin:  npm run admin:grant -- someone@example.com
 // Pass --revoke to remove admin rights. The person must already have signed up.
 import pg from "pg";
 

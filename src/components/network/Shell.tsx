@@ -75,7 +75,7 @@ async function RightRail({ viewerOrgId }: { viewerOrgId: string | null }) {
           <Link className="text-btn" href="/companies">Explore directory <ArrowUpRight size={15} /></Link>
         </section>
       ) : null}
-      <div className="right-footer">Print · Industry network<br />Development preview</div>
+      <div className="right-footer">Printopia · Industry network<br />Development preview</div>
     </aside>
   );
 }

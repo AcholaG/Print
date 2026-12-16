@@ -16,7 +16,7 @@ export function emailDriver(): "resend" | "log" | null {
   return process.env.NODE_ENV === "production" ? null : "log";
 }
 
-export const defaultFrom = () => process.env.EMAIL_FROM || "Print <no-reply@example.com>";
+export const defaultFrom = () => process.env.EMAIL_FROM || "Printopia <no-reply@example.com>";
 
 export async function sendEmail(msg: EmailMessage): Promise<{ id: string }> {
   const driver = emailDriver();
@@ -45,7 +45,7 @@ export function appUrl(path: string) {
   return `${base}${path}`;
 }
 
-const BRAND = () => process.env.BRAND_NAME || "Print";
+const BRAND = () => process.env.BRAND_NAME || "Printopia";
 
 /** One simple, accessible layout for every email: heading, paragraphs, optional button, footer. */
 export function layout({ heading, lines, button, footer }: { heading: string; lines: string[]; button?: { label: string; url: string }; footer?: string }) {

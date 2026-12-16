@@ -19,7 +19,7 @@ import { viewerContext } from "@/lib/viewer";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const row = await orgBySlug((await params).slug);
-  return row ? { title: `${row.org.name} | Print`, description: row.org.description.slice(0, 160), robots: row.org.kind === "individual" ? { index: false } : undefined } : {};
+  return row ? { title: `${row.org.name} | Printopia`, description: row.org.description.slice(0, 160), robots: row.org.kind === "individual" ? { index: false } : undefined } : {};
 }
 
 export default async function CompanyPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ reported?: string }> }) {
@@ -41,7 +41,7 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
   ]);
   return (
     <>
-      {sp.reported ? <Notice>Thank you. Print staff will review your report.</Notice> : null}
+      {sp.reported ? <Notice>Thank you. Printopia staff will review your report.</Notice> : null}
       {org.suspendedAt ? <Notice tone="warn">This account is suspended and hidden from the network.</Notice> : null}
       <p className="crumbs"><Link href="/companies">Company directory</Link> / {org.name}</p>
       <article className="card portal">
@@ -53,7 +53,7 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
           {org.description ? <p className="pre">{org.description}</p> : null}
           <div className="chips">{org.services.map((x) => <span className="tag" key={x}>{x}</span>)}</div>
           {org.kind === "printer" || org.kind === "supplier" ? <Reputation {...rep} /> : null}
-          <p className="muted small">{org.verifiedAt ? `Business verified by Print on ${formatDate(org.verifiedAt)}` : "Business not verified yet"}</p>
+          <p className="muted small">{org.verifiedAt ? `Business verified by Printopia on ${formatDate(org.verifiedAt)}` : "Business not verified yet"}</p>
           <p className="contact-line">
             {org.website ? <a href={org.website} rel="nofollow noopener" target="_blank"><Globe size={14} /> Website</a> : null}
             {org.phone ? <a href={`tel:${org.phone}`}><Phone size={14} /> {org.phone}</a> : null}
