@@ -169,3 +169,4 @@
 @media(max-width:450px){
   .market-categories{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+@media(max-width:640px){.market-search select{width:100%}}

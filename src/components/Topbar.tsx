@@ -11,17 +11,12 @@ export type TopLink = NavLink | { label: string; children: NavLink[] };
 
 type HeaderAccount = { name: string; slug: string; kind: OrgKind };
 
-function accountLink(account: HeaderAccount): NavLink {
-  switch (account.kind) {
-    case "printer": return { label: "Workspace", href: "/workspace" };
-    case "supplier": return { label: "Store", href: `/companies/${account.slug}#store` };
-    case "corporate":
-    case "individual": return { label: "Profile", href: "/workspace/profile" };
-  }
-}
+// Every account's hub is its workspace: buyers manage tenders and compare quotations there, suppliers answer
+// requests and manage their store listings; the public profile or store is one click away from it.
+const WORKSPACE: NavLink = { label: "Workspace", href: "/workspace" };
 
 export function Topbar({ account, menu = false, search = true, links }: { account: HeaderAccount | null; menu?: boolean; search?: boolean; links?: TopLink[] }) {
-  const destination = account ? accountLink(account) : null;
+  const destination = account ? WORKSPACE : null;
   return (
     <header className={`topbar${links ? " with-links" : ""}`}>
       {menu ? <label htmlFor="nav-toggle" className="icon-btn mobile-menu" aria-label="Open navigation"><Menu /></label> : null}
