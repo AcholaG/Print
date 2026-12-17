@@ -40,6 +40,17 @@ The seed prints the post photo keys; upload each file to `printopia-demo-media` 
 Closing dates are set relative to the day it was seeded and reruns keep existing rows, so to refresh the demo:
 drop and recreate the `printopia_demo` database in Neon, run the migrations against it, then seed again.
 
+## Selling on Printopia
+
+- **Service templates** (`src/lib/catalog/templates.ts`): what a printing service is made of (sizes, paper weights,
+  materials, per piece / per metre / per m²). Printers pick one and set their prices; the price is computed by
+  `src/lib/catalog/pricing.ts` in the browser and again on the server. Add templates there; never rename ids in use.
+- **Orders** (`src/lib/orders/`): placing, the status steps (payment, proof/sample approval, production, ready,
+  dispatch, received), private design/proof files (R2 bucket bound as `FILES`), and payments.
+- **Payments**: Paystack split payments to each seller's subaccount, with Printopia's commission (admin → Plans) as
+  the transaction charge. Set `PAYSTACK_SECRET_KEY`; webhook `<APP_URL>/api/webhooks/paystack`. Until then sellers
+  record payments made to them directly.
+
 ## Structure
 
 - `src/app/(home)/` marketplace homepage, quote entry and procurement.
