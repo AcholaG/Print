@@ -3,14 +3,14 @@ import Image from "next/image";
 import type { Metadata } from "next";
 import type { ComponentType } from "react";
 import {
-  ArrowRight, BadgeCheck, Boxes, Cog, Droplet, FileText, Layers, Search, Wrench,
+  ArrowRight, BadgeCheck, Boxes, ClipboardList, Cog, Droplet, FileText, Layers, PackageCheck, Scale, Search, Wrench,
 } from "lucide-react";
 import { OpportunityTable } from "@/components/home/OpportunityTable";
 import { Avatar, Reputation } from "@/components/ui";
 import { ACCOUNT, canPost, regions, type OrgKind } from "@/lib/accounts";
 import { getSession } from "@/lib/auth";
 import { categoryLabels, SUPPLY_CATEGORIES } from "@/lib/categories";
-import { activityFor, categoryCounts, companiesToDiscover, openCounts, showcase } from "@/lib/data/home";
+import { activityFor, businessCounts, categoryCounts, companiesToDiscover, openCounts, showcase } from "@/lib/data/home";
 import { listOpen } from "@/lib/data/opportunities";
 import { featuredOrgs, topPrinters, TOP_WINDOW_DAYS } from "@/lib/data/orgs";
 import { plural } from "@/lib/format";
@@ -30,6 +30,30 @@ const PRINT_TILES = [
   { slug: "textiles", label: "Branded Apparel" },
 ] as const;
 
+// Department strip under the header (like a store's department bar): what people come to buy, one click away.
+const DEPARTMENTS = [
+  { href: "/companies?tab=printer", label: "All printing" },
+  { href: "/companies?tab=printer&cat=packaging", label: "Packaging" },
+  { href: "/companies?tab=printer&cat=labels", label: "Labels & stickers" },
+  { href: "/companies?tab=printer&cat=books", label: "Books" },
+  { href: "/companies?tab=printer&cat=signage", label: "Banners & signage" },
+  { href: "/companies?tab=printer&cat=commercial", label: "Flyers & brochures" },
+  { href: "/companies?tab=printer&cat=textiles", label: "Branded apparel" },
+  { href: "/companies?tab=printer&cat=promotional", label: "Promotional items" },
+  { href: "/companies?tab=supplier", label: "Paper & supplies" },
+  { href: "/tenders", label: "Tenders" },
+  { href: "/jobs", label: "Print jobs" },
+  // On phones the header's menu row is hidden, so the strip also carries its links.
+  { href: "/trade", label: "Trade printing", mobileOnly: true },
+  { href: "/suppliers?tab=requests", label: "Supply requests", mobileOnly: true },
+  { href: "/feed", label: "Industry feed", mobileOnly: true },
+  { href: "/procurement", label: "For companies", mobileOnly: true },
+  { href: "/sign-up?type=printer", label: "List your business", mobileOnly: true },
+] as { href: string; label: string; mobileOnly?: boolean }[];
+
+// Shown only once there are enough businesses for the numbers to reassure rather than discourage.
+const TRUST_MIN_BUSINESSES = 10;
+
 const ICONS: Record<string, ComponentType<{ size?: number; strokeWidth?: number }>> = {
   paper: Layers, "packaging-materials": Boxes, inks: Droplet, machinery: Cog, "technical-services": Wrench,
 };
@@ -37,17 +61,23 @@ const ICONS: Record<string, ComponentType<{ size?: number; strokeWidth?: number 
 export default async function DiscoverPage() {
   const s = await getSession();
   const kind = s?.org.kind;
-  const [tenders, jobs, counts, cats, companies, featured, top, photos, activity] = await Promise.all([
+  const [tenders, jobs, counts, cats, companies, featured, top, photos, activity, biz] = await Promise.all([
     listOpen({ kinds: ["tender"], limit: 5 }), listOpen({ kinds: ["print_job"], limit: 5 }), openCounts(), categoryCounts(),
     companiesToDiscover(3), featuredOrgs(["printer", "supplier"], 4), topPrinters(5), showcase(6),
-    s ? activityFor(s.org.id, s.org.kind) : Promise.resolve([]),
+    s ? activityFor(s.org.id, s.org.kind) : Promise.resolve([]), businessCounts(),
   ]);
+  const openWork = counts.print_job + counts.tender;
+  const showTrust = biz.printers + biz.suppliers >= TRUST_MIN_BUSINESSES;
 
   const jobHref = kind && canPost(kind, "print_job") ? "/workspace/requests/new?kind=job" : "/request-quote";
   const tenderHref = kind && canPost(kind, "tender") ? "/workspace/requests/new?kind=tender" : "/procurement";
 
   return (
     <>
+      <nav className="dept-strip" aria-label="Departments">
+        <div className="home-in">{DEPARTMENTS.map((d) => <Link key={d.href} href={d.href} className={d.mobileOnly ? "m-only" : undefined}>{d.label}</Link>)}</div>
+      </nav>
+
       <section className="market-hero">
         <div className="home-in market-hero-in">
           <div>
@@ -65,6 +95,16 @@ export default async function DiscoverPage() {
             </div>
           </div>
           <Image className="market-hero-image" src="/print/hero.webp" alt="" width={756} height={338} unoptimized preload />
+        </div>
+        <div className="home-in">
+          <ol className="how-strip" aria-label="How Printopia works">
+            <li><ClipboardList size={22} strokeWidth={1.8} /><span><b>1. Tell us what you need</b><small>Describe the job once: quantity, size, finish, delivery.</small></span></li>
+            <li><Scale size={22} strokeWidth={1.8} /><span><b>2. Compare quotes</b><small>Printers quote privately. Compare price, delivery time and ratings.</small></span></li>
+            <li><PackageCheck size={22} strokeWidth={1.8} /><span><b>3. Choose and get it printed</b><small>Award the job, receive your order, then rate the printer.</small></span></li>
+          </ol>
+          {showTrust ? (
+            <p className="trust-bar">{plural(biz.printers, "printing business", "printing businesses")} · {plural(biz.suppliers, "supplier")} · {plural(openWork, "open job or tender", "open jobs and tenders")} · Quotes are private and free to request</p>
+          ) : null}
         </div>
       </section>
 
@@ -110,7 +150,7 @@ export default async function DiscoverPage() {
           <section>
             <Head title="Open print opportunities" sub="Browse jobs and tenders. Quotes and bids stay private." />
             <div className="home-two">
-              {tenders.length ? <OpportunityPanel title="Latest corporate jobs" href="/tenders" total={counts.tender} rows={tenders} /> : null}
+              {tenders.length ? <OpportunityPanel title="Latest tenders" href="/tenders" total={counts.tender} rows={tenders} /> : null}
               {jobs.length ? <OpportunityPanel title="Latest print jobs" href="/jobs" total={counts.print_job} rows={jobs} /> : null}
             </div>
           </section>

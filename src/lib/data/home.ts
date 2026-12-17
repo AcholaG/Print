@@ -9,6 +9,13 @@ import { reputationFields } from "./orgs";
 const o = schema.organizations;
 const op = schema.opportunities;
 
+/** Active printing businesses and suppliers, for the trust bar (shown only once the numbers mean something). */
+export async function businessCounts(): Promise<{ printers: number; suppliers: number }> {
+  const [r] = (await db.execute(sql`select count(*) filter (where kind = 'printer')::int as printers,
+    count(*) filter (where kind = 'supplier')::int as suppliers from organizations where suspended_at is null`)).rows as { printers: number; suppliers: number }[];
+  return r ?? { printers: 0, suppliers: 0 };
+}
+
 /** Open, visible opportunities per kind (the same rules as listOpen). */
 export async function openCounts(): Promise<Record<OpportunityKind, number>> {
   const rows = await db.select({ kind: op.kind, n: sql<number>`count(*)::int` }).from(op).innerJoin(o, eq(o.id, op.orgId))

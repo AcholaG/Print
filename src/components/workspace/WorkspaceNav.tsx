@@ -16,7 +16,7 @@ export async function WorkspaceNav({ s }: { s: Session }) {
   const requests: WsItem = { href: "/workspace/requests", label: kind === "individual" ? "My print jobs" : kind === "corporate" ? "Tenders and requests" : "My requests", icon: "rfq", count: toDecide };
   const groups: { label: string; items: WsItem[] }[] = [{ label: "Home", items: [{ href: "/workspace", label: "Overview", icon: "home", exact: true }] }];
   if (kind === "printer") {
-    groups.push({ label: "Win work", items: [{ href: "/jobs", label: "Print jobs", icon: "spark" }, { href: "/tenders", label: "Corporate Jobs", icon: "tender" }, { href: "/trade", label: "Trade printing", icon: "layers" }, { href: "/workspace/quotes", label: "Quotations and bids", icon: "quote" }] });
+    groups.push({ label: "Win work", items: [{ href: "/jobs", label: "Print jobs", icon: "spark" }, { href: "/tenders", label: "Tenders", icon: "tender" }, { href: "/trade", label: "Trade printing", icon: "layers" }, { href: "/workspace/quotes", label: "Quotations and bids", icon: "quote" }] });
     groups.push({ label: "Buy", items: [requests, { href: "/suppliers", label: "Supplier marketplace", icon: "cart" }] });
   } else if (kind === "supplier") {
     groups.push({ label: "Sell", items: [{ href: "/suppliers?tab=requests", label: "Supply requests", icon: "spark" }, { href: "/workspace/quotes", label: "Quotations sent", icon: "quote" }, { href: "/workspace/listings", label: "Products and services", icon: "tag" }] });

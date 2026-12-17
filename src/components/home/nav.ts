@@ -3,7 +3,7 @@ import type { TopLink } from "@/components/Topbar";
 export const MAIN_LINKS: TopLink[] = [
   { href: "/#printing-services", label: "Printing Services" },
   { href: "/companies?tab=printer", label: "Find Printers" },
-  { href: "/tenders", label: "Corporate Jobs" },
+  { href: "/tenders", label: "Tenders" },
   { label: "For Printers", children: [
     { href: "/jobs", label: "Find Print Jobs" },
     { href: "/suppliers", label: "Source Supplies" },

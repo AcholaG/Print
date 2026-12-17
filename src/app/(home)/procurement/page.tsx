@@ -75,7 +75,7 @@ export default async function ProcurementPage() {
             <p className="muted">Use an open tender to reach new suppliers. Use invite-only for confidential work, framework suppliers or prequalified vendors.</p>
           </div>
           <div className="proc-compare">
-            <div><b><ClipboardList size={18} /> Open tender</b><ul><li>Listed under Corporate Jobs on Printopia</li><li>Any printing business can bid</li><li>You can still invite businesses from your shortlist</li></ul></div>
+            <div><b><ClipboardList size={18} /> Open tender</b><ul><li>Listed under Tenders on Printopia</li><li>Any printing business can bid</li><li>You can still invite businesses from your shortlist</li></ul></div>
             <div><b><Lock size={18} /> Invite-only tender</b><ul><li>Not listed or searchable</li><li>Only invited businesses can open it and bid</li><li>Invite more from your shortlist while it’s open</li></ul></div>
           </div>
         </section>

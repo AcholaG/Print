@@ -15,7 +15,7 @@ const nav: NavItem[] = [
   { href: "/feed", label: "Industry feed", icon: "home" },
   { href: "/companies", label: "Company directory", icon: "users" },
   { href: "/jobs", label: "Print jobs", icon: "jobs" },
-  { href: "/tenders", label: "Corporate Jobs", icon: "tenders" },
+  { href: "/tenders", label: "Tenders", icon: "tenders" },
   { href: "/suppliers", label: "Supplier marketplace", icon: "package" },
   { href: "/trade", label: "Trade printing", icon: "trade" },
 ];
