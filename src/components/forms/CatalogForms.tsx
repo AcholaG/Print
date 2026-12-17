@@ -63,9 +63,9 @@ export function ServiceForm({ template: t, existing }: { template: Template; exi
         </fieldset>
       ))}
 
-      {t.groups.filter((g) => g.role === "addon" || g.role === "sizes").map((g) => (
+      {t.groups.filter((g) => g.role === "addon" || g.role === "areaAddon" || g.role === "sizes").map((g) => (
         <fieldset key={g.id} className="price-group">
-          <legend>{g.label}: {g.role === "sizes" ? "extra per piece for each size you offer (0 = no extra)" : `extra ${t.kind === "book" ? "per copy" : "per piece"} (0 = included)`}</legend>
+          <legend>{g.label}: {g.role === "sizes" ? "extra per piece for each size you offer (0 = no extra)" : g.role === "areaAddon" ? `extra ${fromLabel(t)} (0 = included)` : `extra ${t.kind === "book" ? "per copy" : "per piece"} (0 = included)`}</legend>
           {g.options.map((o) => { const k = optKey(g.id, o.id); return <label key={k}><span>{o.label}</span>{box(`a:${k}`, p?.addons[k])}</label>; })}
         </fieldset>
       ))}

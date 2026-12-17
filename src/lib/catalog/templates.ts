@@ -11,6 +11,7 @@ export type Kind = "options" | "area" | "book" | "box" | "apparel";
 export type Role =
   | "variant" // sets the price: the printer prices each combination of variant options
   | "addon" // an extra with its own surcharge per piece (or per copy); 0 = free, empty = not offered
+  | "areaAddon" // area: an extra charged per m² (or ft²) of the piece, e.g. sticker pasting or installation
   | "choice" // a free choice (colours, file format): offered or not, no price
   | "sizes" // apparel: the client enters a quantity per size; optional surcharge per size
   | "page"; // book: priced per page (black & white and colour)
@@ -42,7 +43,7 @@ const slug = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0
 export const opt = (id: string, label: string): OptionDef => ({ id, label });
 const opts = (list: (string | OptionDef)[]) => list.map((x) => (typeof x === "string" ? { id: slug(x), label: x } : x));
 const g = (role: Role) => (label: string, list: (string | OptionDef)[], id = slug(label)): GroupDef => ({ id, label, role, options: opts(list) });
-const variant = g("variant"), addon = g("addon"), choice = g("choice"), sizes = g("sizes"), page = g("page");
+const variant = g("variant"), addon = g("addon"), areaAddon = g("areaAddon"), choice = g("choice"), sizes = g("sizes"), page = g("page");
 
 // Common option lists.
 const SIDES = ["Single-sided", "Double-sided"];
@@ -102,12 +103,28 @@ export const TEMPLATES: Template[] = [
     groups: [variant("Size", ["A5 size", "B5 size"]), variant("Cover", ["Soft cover", "Hard cover"])], quantity: { min: 1 } },
 
   // ---- Books and documents (priced per page) --------------------------------------------------------------------
-  { id: "books", name: "Book printing", category: "books", kind: "book", description: "Books in common sizes, black & white or colour, with the binding you choose.",
-    groups: [page("Size", ISO("A6", "A5", "B5", "A4")), page("Inner paper", ["Bond paper 80 gsm", "Art paper"]), addon("Cover finish", LAMINATION), addon("Binding", ["Saddle stitch (staples)", "Perfect binding", "Case binding (hardback)", "Wire binding"])],
-    book: { minPages: 8, maxPages: 600, pageStep: 4 }, quantity: { min: 1 } },
-  { id: "booklets", name: "Booklets and magazines", category: "books", kind: "book", description: "Booklets and magazines on art paper with a card or paper cover.",
-    groups: [page("Size", ISO("A5", "A4")), page("Inner paper", ART_PAPER(130, 150)), addon("Cover", ["Art card 300 gsm", "Art card 250 gsm", "Art paper 200 gsm", "Art paper 170 gsm"]), addon("Binding", ["Saddle stitch (staples)", "Perfect binding"])],
-    book: { minPages: 8, maxPages: 200, pageStep: 4 }, quantity: { min: 1 } },
+  { id: "books", name: "Book printing", category: "books", kind: "book", description: "Books for authors and publishers: trade and A sizes, black & white, colour or mixed, with the binding and cover you choose.",
+    groups: [page("Size", [...ISO("A6", "A5", "B5", "A4"), "5 × 8 in", "5.5 × 8.5 in", "Trade (6 × 9 in)", "7 × 10 in", "Letter (8.5 × 11 in)"]),
+      page("Inner paper", ["Bond paper 80 gsm", "Art paper", "Cream book paper 70 gsm", "Bond paper 100 gsm", "Matt art paper 115 gsm"]),
+      addon("Cover", ["Art card 250 gsm", "Art card 300 gsm", "Art card 350 gsm"]), addon("Cover finish", LAMINATION),
+      addon("Binding", ["Saddle stitch (staples)", "Perfect binding", "Case binding (hardback)", "Wire binding", "Sewn and perfect bound"]),
+      choice("Orientation", ["Portrait", "Landscape"])],
+    book: { minPages: 8, maxPages: 800, pageStep: 2 }, quantity: { min: 1 },
+    requirements: "Print-ready PDF, one page per page (not spreads), 3 mm bleed, fonts embedded, images at 300 dpi. Saddle stitch suits up to about 64 pages, in multiples of 4. Send the cover as a separate file with the spine width your printer gives you." },
+  { id: "booklets", name: "Magazines and booklets", category: "books", kind: "book", description: "Magazines, booklets and newsletters on art paper with a self or card cover.",
+    groups: [page("Size", ISO("A5", "A4")), page("Inner paper", ART_PAPER(115, 130, 150, 170)), addon("Cover", ["Art card 300 gsm", "Art card 250 gsm", "Art paper 200 gsm", "Art paper 170 gsm", "Self cover (same as inside)"]),
+      addon("Cover finish", LAMINATION), addon("Binding", ["Saddle stitch (staples)", "Perfect binding"])],
+    book: { minPages: 8, maxPages: 200, pageStep: 4 }, quantity: { min: 1 },
+    requirements: "Print-ready PDF in page order, 3 mm bleed, CMYK. Page count in multiples of 4 for saddle stitch." },
+  { id: "catalogues", name: "Catalogues and company profiles", category: "books", kind: "book", description: "Product catalogues, company profiles and annual reports in colour on coated paper.",
+    groups: [page("Size", [...ISO("A5", "A4"), "Square (21 × 21 cm)"]), page("Inner paper", ART_PAPER(130, 150, 170, 200)),
+      addon("Cover", ["Art card 250 gsm", "Art card 300 gsm", "Art card 350 gsm", "Self cover (same as inside)"]), addon("Cover finish", [...LAMINATION, "Spot UV"]),
+      addon("Binding", ["Saddle stitch (staples)", "Perfect binding", "Wire binding"]), choice("Orientation", ["Portrait", "Landscape"])],
+    book: { minPages: 8, maxPages: 240, pageStep: 4 }, quantity: { min: 1 },
+    requirements: "Print-ready PDF, 3 mm bleed, CMYK, images at 300 dpi." },
+  { id: "multipage-brochures", name: "Multi-page brochures", category: "books", kind: "book", description: "Stapled brochures of 8 pages or more, for products, schools, events and tourism.",
+    groups: [page("Size", ISO("A5", "A4", "DL")), page("Paper", ART_PAPER(130, 150, 170)), addon("Cover", ["Self cover (same as inside)", "Art card 250 gsm", "Art card 300 gsm"]), addon("Cover finish", LAMINATION), addon("Binding", ["Saddle stitch (staples)"])],
+    book: { minPages: 8, maxPages: 48, pageStep: 4 }, quantity: { min: 10 } },
   { id: "programmes", name: "Event and funeral programmes", category: "books", kind: "book", description: "Stapled programmes for funerals, weddings and events.",
     groups: [page("Size", ISO("A5", "A4")), page("Inner paper", ART_PAPER(150, 170, 200)), addon("Cover", ART_PAPER(200, 250)), addon("Binding", ["Saddle stitch (staples)"])],
     book: { minPages: 4, maxPages: 64, pageStep: 4 }, quantity: { min: 1 } },
@@ -120,7 +137,7 @@ export const TEMPLATES: Template[] = [
 
   // ---- Banners, signs and displays ------------------------------------------------------------------------------
   { id: "banners", name: "Banner printing", category: "signage", kind: "area", description: "Banners printed to your size, with finishing for hanging.",
-    groups: [variant("Material", ["Flex banner", "Satin banner", "Backlit banner", "Mesh banner"]), addon("Finishing", ["No finishing", "Eyelets", "Pole pockets", "Welded hem"])],
+    groups: [variant("Material", ["Flex banner", "Satin banner", "Backlit banner", "Mesh banner"]), addon("Finishing", ["No finishing", "Eyelets", "Pole pockets", "Welded hem"]), areaAddon("Installation", ["No installation", "Hanging and installation"])],
     area: { unit: "m", minW: 0.5, maxW: 30, minH: 0.5, maxH: 3.2 }, quantity: { min: 1, max: 20 } },
   { id: "roll-up-banners", name: "Roll-up banners", category: "signage", kind: "options", description: "Roll-up banner stands with printed graphic and carry bag.",
     groups: [variant("Base", ["Narrow base", "Broad base"])], quantity: { min: 1, max: 50, runs: [1, 2, 3, 4, 5, 10] } },
@@ -149,7 +166,7 @@ export const TEMPLATES: Template[] = [
   { id: "table-cloths", name: "Printed table cloths", category: "signage", kind: "area", description: "Branded table cloths and covers.",
     groups: [], area: { unit: "m", minW: 1, maxW: 3, minH: 1, maxH: 2.5 }, quantity: { min: 1, max: 20 } },
   { id: "rigid-signs", name: "Rigid sign boards", category: "signage", kind: "area", description: "Printed sign boards cut to size.",
-    groups: [variant("Board", ["PVC foam (Forex)", "Aluminium composite (ACP)", "Correx"])], area: { unit: "ft", minW: 1, maxW: 8, minH: 1, maxH: 4 }, quantity: { min: 1, max: 50 } },
+    groups: [variant("Board", ["PVC foam (Forex)", "Aluminium composite (ACP)", "Correx"]), areaAddon("Installation", ["No installation", "Mounting and installation"])], area: { unit: "ft", minW: 1, maxW: 8, minH: 1, maxH: 4 }, quantity: { min: 1, max: 50 } },
   { id: "3d-signs", name: "3D and illuminated signs", category: "signage", kind: "area", description: "Raised-letter and illuminated signs, priced by size.",
     groups: [variant("Lighting", ["Non-lit", "Illuminated"])], area: { unit: "m", minW: 0.5, maxW: 8, minH: 0.3, maxH: 1.5 }, quantity: { min: 1, max: 12 } },
   { id: "door-plates", name: "Door plates and plaques", category: "signage", kind: "options", description: "Engraved door signs and plaques.",
@@ -165,13 +182,13 @@ export const TEMPLATES: Template[] = [
     groups: [addon("Material", ["Paper sticker", "Clear sticker", "Waterproof (PP)"]), addon("Shape", ["Square or rectangle", "Die cut (round or custom)"])],
     area: { unit: "cm", minW: 2, maxW: 42, minH: 2, maxH: 30 }, quantity: { min: 100 } },
   { id: "vinyl-stickers", name: "Vinyl stickers", category: "labels", kind: "area", description: "Large vinyl stickers for walls, windows and boards.",
-    groups: [addon("Cutting", ["No cutting", "Contour (die) cut"])], area: { unit: "m", minW: 0.3, maxW: 20, minH: 0.3, maxH: 1.5 }, quantity: { min: 1, max: 20 } },
+    groups: [addon("Cutting", ["No cutting", "Contour (die) cut"]), areaAddon("Pasting", ["No pasting (collect)", "Pasting on site"])], area: { unit: "m", minW: 0.3, maxW: 20, minH: 0.3, maxH: 1.5 }, quantity: { min: 1, max: 20 } },
   { id: "car-stickers", name: "Car stickers", category: "labels", kind: "area", description: "Vehicle decals cut to size.",
-    groups: [], area: { unit: "in", minW: 4, maxW: 48, minH: 4, maxH: 48 }, quantity: { min: 1 } },
+    groups: [areaAddon("Pasting", ["No pasting (collect)", "Pasting on the vehicle"])], area: { unit: "in", minW: 4, maxW: 48, minH: 4, maxH: 48 }, quantity: { min: 1 } },
   { id: "floor-stickers", name: "Floor stickers", category: "labels", kind: "options", description: "Anti-slip printed floor graphics.",
     groups: [variant("Size", ["30 cm", "60 cm", "90 cm"])], quantity: { min: 1 } },
   { id: "reflective-stickers", name: "Reflective stickers", category: "labels", kind: "area", description: "Reflective (honeycomb) stickers for vehicles and signs.",
-    groups: [], area: { unit: "m", minW: 0.1, maxW: 10, minH: 0.1, maxH: 1.2 }, quantity: { min: 1 } },
+    groups: [areaAddon("Pasting", ["No pasting (collect)", "Pasting on site"])], area: { unit: "m", minW: 0.1, maxW: 10, minH: 0.1, maxH: 1.2 }, quantity: { min: 1 } },
 
   // ---- Packaging ------------------------------------------------------------------------------------------------
   { id: "boxes", name: "Printed boxes", category: "packaging", kind: "box", description: "Custom printed boxes made to your length, width and height.",
@@ -244,6 +261,24 @@ export const TEMPLATES: Template[] = [
     groups: [variant("Size", ISO("A3", "A2", "A1", "A0")), variant("Print", ["Black & white", "Colour"]), choice("Paper", ["White", "Blue"])], quantity: { min: 1 } },
 
   // ---- Design ---------------------------------------------------------------------------------------------------
+  // ---- Value-added services: application, installation and branding -------------------------------------------
+  { id: "sticker-pasting", name: "Sticker pasting (application)", category: "services", kind: "area", artwork: "none", description: "Pasting of stickers and vinyl you supply or print elsewhere, priced per m².",
+    groups: [variant("Surface", ["Wall", "Glass or window", "Vehicle body", "Signboard or ACP", "Floor"]), areaAddon("Old graphics", ["Nothing to remove", "Remove old graphics first"])],
+    area: { unit: "m", minW: 0.1, maxW: 50, minH: 0.1, maxH: 10 }, quantity: { min: 1 },
+    requirements: "Say where the work is and when the surface is available. Height work (scaffolding, ladders) and travel outside town may cost extra; agree it with the printer." },
+  { id: "vehicle-branding", name: "Vehicle branding", category: "services", kind: "area", description: "Printed vinyl for cars, vans, matatus, trucks and buses, supplied or supplied and applied.",
+    groups: [variant("Material", ["Printed vinyl", "Printed and laminated vinyl", "Reflective vinyl", "One-way vision (windows)"]), areaAddon("Application", ["Supply only", "Supply and apply"])],
+    area: { unit: "m", minW: 0.2, maxW: 15, minH: 0.2, maxH: 3 }, quantity: { min: 1 },
+    requirements: "Give the vehicle make, model and photos of each side. Measure the areas to brand." },
+  { id: "installation", name: "Signage and banner installation", category: "services", kind: "options", artwork: "none", description: "Installing signs, banners and branding you already have, priced per job.",
+    groups: [variant("Job", ["Banner hanging", "Signboard mounting", "Wall or window branding", "Roll-up or stand set-up", "3D or lit sign installation"]), addon("Access", ["Ground level", "Ladder", "Scaffolding or lift"])],
+    quantity: { min: 1 },
+    requirements: "Give the address, a photo of the site and the size of the items." },
+  { id: "item-branding", name: "Branding on your items", category: "services", kind: "options", description: "Printing your logo on items you supply: bags, bottles, uniforms, pens and more.",
+    groups: [variant("Method", ["Screen printing", "Pad printing", "Heat transfer", "Embroidery", "Laser engraving", "UV printing"]), variant("Print area", ["Small (up to A6)", "Medium (up to A4)", "Large (up to A3)"]), addon("Colours", ["1 colour", "2 colours", "Full colour"])],
+    quantity: { min: 10, runs: [10, 25, 50, 100, 250, 500] },
+    requirements: "Drop off or send the items. Say the material, the number of positions and the logo colours." },
+
   { id: "graphic-design", name: "Graphic design", category: "design", kind: "options", artwork: "none", description: "Design work for print: logos, cards, banners, books and more.",
     groups: [variant("Design", ["Logo", "Business card", "Flyer or poster", "Banner", "Label or packaging", "Magazine or book layout", "T-shirt or apparel", "Receipt book", "Mug", "Signage", "Wedding or event card", "3D visualisation"]), choice("Delivered as", ["PDF", "JPEG", "PNG", "AI", "PSD"])], quantity: { min: 1 } },
 ];

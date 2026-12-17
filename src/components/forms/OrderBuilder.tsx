@@ -1,9 +1,10 @@
 "use client";
+import { deliveryLabel, type DeliveryOption } from "@/lib/orders/delivery";
 import { minQuantityOf, tierFor, variantKey, variantsOf, type ProductOffer } from "@/lib/catalogue";
 import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { placeProductOrder, placeServiceOrder } from "@/app/actions/orders";
-import { combos, comboKey, offered, optKey, priceOf, PriceError, runsFor, type Pricing, type Selection } from "@/lib/catalog/pricing";
+import { combos, comboKey, fromLabel, offered, optKey, priceOf, PriceError, runsFor, type Pricing, type Selection } from "@/lib/catalog/pricing";
 import type { GroupDef, OptionDef, Template } from "@/lib/catalog/templates";
 import { money } from "@/lib/format";
 import { Field, FormError, Submit } from "./Form";
@@ -11,20 +12,29 @@ import { Field, FormError, Submit } from "./Form";
 const num = (v: string) => { const n = Number(v.replace(",", ".")); return Number.isFinite(n) && n > 0 ? n : null; };
 const whole = (v: string) => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : 0; };
 
-function DeliveryFields({ errors }: { errors: Record<string, string> }) {
-  const [delivery, setDelivery] = useState("collect");
+/** Collect, or one of the seller's delivery options (flat fee added to the total, or agreed per order). */
+function DeliveryFields({ errors, options, currency, value, onChange }: { errors: Record<string, string>; options: DeliveryOption[]; currency: string; value: string; onChange: (v: string) => void }) {
+  const fee = (o: DeliveryOption) => o.feeMinor == null ? "fee agreed with the seller" : o.feeMinor === 0 ? "free" : `+${money(currency, o.feeMinor)}`;
   return (
     <>
-      <fieldset className="choice-row">
+      <fieldset className="choice-row delivery-choice">
         <legend>Delivery</legend>
-        <label><input type="radio" name="delivery" value="collect" checked={delivery === "collect"} onChange={() => setDelivery("collect")} /> I’ll collect</label>
-        <label><input type="radio" name="delivery" value="deliver" checked={delivery === "deliver"} onChange={() => setDelivery("deliver")} /> Deliver to me</label>
+        <label><input type="radio" name="delivery" value="collect" checked={value === "collect"} onChange={() => onChange("collect")} /> I’ll collect</label>
+        {options.length ? options.map((o) => (
+          <label key={o.id}><input type="radio" name="delivery" value={`opt:${o.id}`} checked={value === `opt:${o.id}`} onChange={() => onChange(`opt:${o.id}`)} />
+            <span>{deliveryLabel(o)} <small className="muted">({fee(o)}){o.terms ? ` · ${o.terms}` : ""}</small></span></label>
+        )) : <label><input type="radio" name="delivery" value="deliver" checked={value === "deliver"} onChange={() => onChange("deliver")} /> Deliver to me (cost agreed with the seller)</label>}
       </fieldset>
-      {delivery === "deliver" ? <Field label="Delivery address" error={errors.address} hint="Delivery cost is agreed with the seller unless included in the price."><textarea name="address" rows={2} maxLength={500} required /></Field> : null}
+      {value !== "collect" ? <Field label="Delivery address" error={errors.address} hint="Building, street, town, and a contact phone for the rider or driver."><textarea name="address" rows={2} maxLength={500} required /></Field> : null}
       <Field label="Notes for the seller (optional)"><textarea name="notes" rows={3} maxLength={2000} placeholder="Deadline, colours, finishing, anything else" /></Field>
     </>
   );
 }
+const deliveryFee = (options: DeliveryOption[], value: string) => options.find((o) => `opt:${o.id}` === value)?.feeMinor ?? 0;
+const DeliveryLine = ({ options, value, currency }: { options: DeliveryOption[]; value: string; currency: string }) => {
+  const o = options.find((x) => `opt:${x.id}` === value);
+  return o ? <p><span>Delivery</span><b>{o.feeMinor == null ? "Agreed with seller" : o.feeMinor === 0 ? "Free" : money(currency, o.feeMinor)}</b></p> : null;
+};
 
 function Due({ total, currency, depositBps }: { total: number; currency: string; depositBps: number }) {
   const first = depositBps >= 10000 ? total : Math.ceil((total * depositBps) / 10000);
@@ -34,9 +44,10 @@ function Due({ total, currency, depositBps }: { total: number; currency: string;
 }
 
 /** Configure a printing service, see the price, and order. The server recomputes the price from the same rules. */
-export function ServiceOrderForm({ serviceId, template: t, pricing: p, currency, designFeeMinor, sampleFeeMinor, depositBps, canOrder, signInHref }: {
-  serviceId: string; template: Template; pricing: Pricing; currency: string; designFeeMinor: number | null; sampleFeeMinor: number | null; depositBps: number; canOrder: boolean; signInHref: string;
+export function ServiceOrderForm({ serviceId, template: t, pricing: p, currency, designFeeMinor, sampleFeeMinor, depositBps, canOrder, signInHref, deliveryOptions = [] }: {
+  serviceId: string; template: Template; pricing: Pricing; currency: string; designFeeMinor: number | null; sampleFeeMinor: number | null; depositBps: number; canOrder: boolean; signInHref: string; deliveryOptions?: DeliveryOption[];
 }) {
+  const [ship, setShip] = useState("collect");
   const [state, action] = useActionState(placeServiceOrder, undefined);
   const e = state?.errors ?? {};
   const pickable = t.groups.filter((g) => g.role !== "sizes");
@@ -50,7 +61,8 @@ export function ServiceOrderForm({ serviceId, template: t, pricing: p, currency,
   const [qty, setQty] = useState(String(p.minQty));
   const [dims, setDims] = useState({ w: "", h: "", d: "" });
   const [pages, setPages] = useState(String(t.book?.minPages ?? ""));
-  const [colour, setColour] = useState<"bw" | "colour">("bw");
+  const [colour, setColour] = useState<"bw" | "colour" | "mixed">("bw");
+  const [colourPages, setColourPages] = useState("");
   const [design, setDesign] = useState<"upload" | "request">("upload");
   const [sample, setSample] = useState(false);
   const runs = runsFor(p, comboKey(t, choices));
@@ -62,15 +74,16 @@ export function ServiceOrderForm({ serviceId, template: t, pricing: p, currency,
     dims: t.kind === "area" || t.kind === "box" ? (num(dims.w) && num(dims.h) ? { w: num(dims.w)!, h: num(dims.h)!, ...(t.kind === "box" && num(dims.d) ? { d: num(dims.d)! } : {}) } : null) : null,
     pages: t.kind === "book" ? whole(pages) || null : null,
     colour: t.kind === "book" ? colour : null,
-  }), [choices, sz, splitQty, qty, t.kind, dims, pages, colour]);
+    colourPages: t.kind === "book" && colour === "mixed" ? whole(colourPages) : null,
+  }), [choices, sz, splitQty, qty, t.kind, dims, pages, colour, colourPages]);
 
   let quote = null, problem = "";
   try { quote = priceOf(t, p, selection); } catch (err) { problem = err instanceof PriceError ? err.message : "Check your choices."; }
   const designFee = t.artwork !== "none" && design === "request" ? designFeeMinor ?? 0 : 0;
   const sampleFee = sample ? sampleFeeMinor ?? 0 : 0;
-  const total = quote ? quote.totalMinor + designFee + sampleFee : 0;
+  const total = quote ? quote.totalMinor + designFee + sampleFee + deliveryFee(deliveryOptions, ship) : 0;
   const unit = t.area?.unit;
-  const extra = (g: GroupDef, o: OptionDef) => { const a = p.addons[optKey(g.id, o.id)]; return g.role === "addon" && a ? ` (+${money(currency, a)})` : ""; };
+  const extra = (g: GroupDef, o: OptionDef) => { const a = p.addons[optKey(g.id, o.id)]; return g.role === "addon" && a ? ` (+${money(currency, a)})` : g.role === "areaAddon" && a ? ` (+${money(currency, a)} ${fromLabel(t)})` : ""; };
 
   return (
     <form action={action} className="form order-form">
@@ -104,7 +117,9 @@ export function ServiceOrderForm({ serviceId, template: t, pricing: p, currency,
           <fieldset className="choice-row"><legend>Printing</legend>
             <label><input type="radio" checked={colour === "bw"} onChange={() => setColour("bw")} /> Black & white</label>
             <label><input type="radio" checked={colour === "colour"} onChange={() => setColour("colour")} /> Colour</label>
+            <label><input type="radio" checked={colour === "mixed"} onChange={() => setColour("mixed")} /> Mixed</label>
           </fieldset>
+          {colour === "mixed" ? <Field label="Pages in colour" hint="The rest are printed in black & white."><input type="number" min={1} value={colourPages} onChange={(ev) => setColourPages(ev.target.value)} /></Field> : null}
         </>
       ) : null}
 
@@ -139,7 +154,7 @@ export function ServiceOrderForm({ serviceId, template: t, pricing: p, currency,
         </>
       ) : <input type="hidden" name="design" value="none" />}
       {sampleFeeMinor != null ? <label className="check"><input type="checkbox" name="sample" value="1" checked={sample} onChange={(ev) => setSample(ev.target.checked)} /> Send me a sample to approve before production ({sampleFeeMinor ? `+${money(currency, sampleFeeMinor)}` : "free"})</label> : null}
-      <DeliveryFields errors={e} />
+      <DeliveryFields errors={e} options={deliveryOptions} currency={currency} value={ship} onChange={setShip} />
 
       <div className="order-summary" aria-live="polite">
         {quote ? (
@@ -148,6 +163,7 @@ export function ServiceOrderForm({ serviceId, template: t, pricing: p, currency,
             {quote.discountMinor ? <p><span>Quantity discount ({quote.discountBps / 100}%)</span><b>−{money(currency, quote.discountMinor)}</b></p> : null}
             {designFee ? <p><span>Design</span><b>{money(currency, designFee)}</b></p> : null}
             {sample ? <p><span>Sample</span><b>{sampleFee ? money(currency, sampleFee) : "Free"}</b></p> : null}
+            <DeliveryLine options={deliveryOptions} value={ship} currency={currency} />
             <p className="order-total"><span>Total</span><b>{money(currency, total)}</b></p>
             <Due total={total} currency={currency} depositBps={depositBps} />
           </>
@@ -159,9 +175,10 @@ export function ServiceOrderForm({ serviceId, template: t, pricing: p, currency,
 }
 
 /** Order a supplier's product: quantity, delivery, notes. */
-export function ProductOrderForm({ productId, priceMinor, currency, unitLabel, minQty, stock, depositBps, canOrder, signInHref, offer }: {
-  productId: string; priceMinor: number; currency: string; unitLabel: string; minQty: number; stock: number | null; depositBps: number; canOrder: boolean; signInHref: string; offer?: ProductOffer | null;
+export function ProductOrderForm({ productId, priceMinor, currency, unitLabel, minQty, stock, depositBps, canOrder, signInHref, offer, deliveryOptions = [] }: {
+  productId: string; priceMinor: number; currency: string; unitLabel: string; minQty: number; stock: number | null; depositBps: number; canOrder: boolean; signInHref: string; offer?: ProductOffer | null; deliveryOptions?: DeliveryOption[];
 }) {
+  const [ship, setShip] = useState("collect");
   const [state, action] = useActionState(placeProductOrder, undefined);
   const variants = variantsOf(offer ?? null);
   const [variant, setVariant] = useState(variants[0]?.key ?? "");
@@ -170,7 +187,8 @@ export function ProductOrderForm({ productId, priceMinor, currency, unitLabel, m
   const n = whole(qty);
   const tier = offer ? tierFor(offer, variant, n) : null;
   const unit = offer ? tier?.unitPriceMinor ?? 0 : priceMinor;
-  const total = n * unit;
+  const goods = n * unit;
+  const total = goods ? goods + deliveryFee(deliveryOptions, ship) : 0;
   const ladder = (offer?.tiers ?? []).filter((t) => variantKey(t) === variant).sort((a, b) => a.minQuantity - b.minQuantity);
   return (
     <form action={action} className="form order-form">
@@ -183,10 +201,11 @@ export function ProductOrderForm({ productId, priceMinor, currency, unitLabel, m
         <ul className="tier-ladder">{ladder.map((t) => <li key={t.minQuantity} className={tier === t ? "on" : undefined}><span>{t.channel === "wholesale" ? "Wholesale" : "Retail"}, from {t.minQuantity.toLocaleString("en")}</span><b>{money(currency, t.unitPriceMinor)}</b></li>)}</ul>
       ) : null}
       <Field label={`Quantity (${unitLabel}s)`} hint={`${least > 1 ? `Minimum ${least}. ` : ""}${stock != null ? `${stock} in stock.` : ""}`}><input type="number" name="quantity" min={Number.isFinite(least) ? least : 1} max={stock ?? undefined} value={qty} onChange={(ev) => setQty(ev.target.value)} /></Field>
-      <DeliveryFields errors={state?.errors ?? {}} />
+      <DeliveryFields errors={state?.errors ?? {}} options={deliveryOptions} currency={currency} value={ship} onChange={setShip} />
       <div className="order-summary">
         {offer && !tier && n ? <p className="field-error">Below the minimum for this size and grade.</p> : null}
-        <p><span>{n.toLocaleString("en")} × {money(currency, unit)}</span><b>{money(currency, total)}</b></p>
+        <p><span>{n.toLocaleString("en")} × {money(currency, unit)}</span><b>{money(currency, goods)}</b></p>
+        <DeliveryLine options={deliveryOptions} value={ship} currency={currency} />
         <p className="order-total"><span>Total</span><b>{money(currency, total)}</b></p>
         {n && total ? <Due total={total} currency={currency} depositBps={depositBps} /> : null}
       </div>

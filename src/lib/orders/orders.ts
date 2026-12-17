@@ -1,4 +1,5 @@
 import "server-only";
+import { parseDeliveryOptions } from "./delivery";
 import { minQuantityOf, parseOffer, tierFor, variantsOf } from "@/lib/catalogue";
 import { randomUUID } from "node:crypto";
 import { desc, eq, or, sql } from "drizzle-orm";
@@ -51,7 +52,18 @@ export function amountDue(o: { totalMinor: number; paidMinor: number; depositBps
 
 export class OrderError extends Error {}
 
-type Delivery = { delivery: "collect" | "deliver"; address: string; notes: string };
+type Delivery = { delivery: "collect" | "deliver"; optionId?: string; address: string; notes: string };
+
+/** The delivery the buyer chose, checked against the seller's options. A flat fee is added to the total. */
+function resolveDelivery(settings: Awaited<ReturnType<typeof sellerSettings>>, d: Delivery) {
+  if (d.delivery === "collect") return { delivery: "collect" as const, deliveryAddress: "", deliveryOption: null, deliveryFeeMinor: 0 };
+  const options = parseDeliveryOptions(settings?.deliveryOptions);
+  if (d.address.trim().length < 5) throw new OrderError("Enter the delivery address.");
+  if (!options.length) return { delivery: "deliver" as const, deliveryAddress: d.address, deliveryOption: null, deliveryFeeMinor: 0 };
+  const o = options.find((x) => x.id === d.optionId);
+  if (!o) throw new OrderError("Choose one of the seller’s delivery options.");
+  return { delivery: "deliver" as const, deliveryAddress: d.address, deliveryOption: o, deliveryFeeMinor: o.feeMinor ?? 0 };
+}
 
 /** Place an order for a printer's service. Returns the new order's id. */
 export async function placePrintOrder(s: Session, serviceId: string, sel: Selection, opts: Delivery & { design: "upload" | "request"; sample: boolean; files: File[] }) {
@@ -68,6 +80,7 @@ export async function placePrintOrder(s: Session, serviceId: string, sel: Select
   const designFee = design === "request" ? row.service.designFeeMinor ?? 0 : 0;
   const sampleFee = opts.sample ? row.service.sampleFeeMinor ?? 0 : 0;
   const [commission, settings] = await Promise.all([commissionBps(), sellerSettings(row.service.orgId)]);
+  const ship = resolveDelivery(settings, opts);
   const id = randomUUID();
   const stored: Awaited<ReturnType<typeof storeOrderFile>>[] = [];
   if (design === "upload") for (const f of opts.files.slice(0, 5)) stored.push(await storeOrderFile(id, f));
@@ -76,8 +89,8 @@ export async function placePrintOrder(s: Session, serviceId: string, sel: Select
       id, kind: "print", buyerOrgId: s.org.id, buyerUserId: s.user.id, sellerOrgId: row.service.orgId, serviceId: row.service.id,
       title: row.service.title, spec: { template: row.template.id, selection: sel, summary: quote.summary, lines: quote.lines, discountBps: quote.discountBps, discountMinor: quote.discountMinor, kind: row.template.kind, leadTimeDays: row.service.leadTimeDays },
       quantity: quote.pieces, currency: row.service.currency, subtotalMinor: quote.totalMinor, designFeeMinor: designFee, sampleFeeMinor: sampleFee,
-      totalMinor: quote.totalMinor + designFee + sampleFee, commissionBps: commission, depositBps: settings?.depositBps ?? 10000,
-      designMode: design, sampleRequested: opts.sample, notes: opts.notes, delivery: opts.delivery, deliveryAddress: opts.address,
+      totalMinor: quote.totalMinor + designFee + sampleFee + ship.deliveryFeeMinor, commissionBps: commission, depositBps: settings?.depositBps ?? 10000,
+      designMode: design, sampleRequested: opts.sample, notes: opts.notes, ...ship,
     });
     if (stored.length) await tx.insert(schema.orderFiles).values(stored.map((f) => ({ orderId: id, orgId: s.org.id, purpose: "design", filename: f.filename, mimeType: f.mime, sizeBytes: f.size, storageKey: f.key })));
     await tx.insert(schema.orderEvents).values({ orderId: id, actorOrgId: s.org.id, actorUserId: s.user.id, type: "placed",
@@ -107,14 +120,15 @@ export async function placeSupplyOrder(s: Session, productId: string, quantity: 
   } else if (quantity < p.minQty) throw new OrderError(`The minimum order is ${p.minQty} ${p.unitLabel}${p.minQty === 1 ? "" : "s"}.`);
   if (p.stock != null && quantity > p.stock) throw new OrderError(`Only ${p.stock} in stock.`);
   const [commission, settings] = await Promise.all([commissionBps(), sellerSettings(p.orgId)]);
+  const ship = resolveDelivery(settings, opts);
   const total = unit * quantity;
   const id = randomUUID();
   await db.transaction(async (tx) => {
     await tx.insert(schema.orders).values({
       id, kind: "supply", buyerOrgId: s.org.id, buyerUserId: s.user.id, sellerOrgId: p.orgId, productId: p.id, title: p.title,
       spec: { summary, unitPriceMinor: unit, unitLabel: p.unitLabel, ...(offer ? { variant: opts.variant } : {}) },
-      quantity, currency: p.currency, subtotalMinor: total, totalMinor: total, commissionBps: commission, depositBps: settings?.depositBps ?? 10000,
-      notes: opts.notes, delivery: opts.delivery, deliveryAddress: opts.address,
+      quantity, currency: p.currency, subtotalMinor: total, totalMinor: total + ship.deliveryFeeMinor, commissionBps: commission, depositBps: settings?.depositBps ?? 10000,
+      notes: opts.notes, ...ship,
     });
     await tx.insert(schema.orderEvents).values({ orderId: id, actorOrgId: s.org.id, actorUserId: s.user.id, type: "placed", note: "" });
   });

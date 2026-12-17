@@ -17,6 +17,7 @@ export const PRINT_CATEGORIES: Category[] = [
   { slug: "finishing", label: "Finishing & binding", hint: "Lamination, die-cutting, binding" },
   { slug: "stationery", label: "Business stationery", hint: "Business cards, letterheads, receipt books" },
   { slug: "photo", label: "Photo prints & framing", hint: "Photo prints, canvas, mounting, plans" },
+  { slug: "services", label: "Branding & installation", hint: "Sticker pasting, vehicle branding, installation" },
 ];
 
 export const SUPPLY_CATEGORIES: Category[] = [

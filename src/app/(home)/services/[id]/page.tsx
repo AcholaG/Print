@@ -9,6 +9,7 @@ import { serviceById } from "@/lib/catalog/data";
 import { money } from "@/lib/format";
 import { logoUrl, mediaUrl } from "@/lib/media-url";
 import { sellerSettings } from "@/lib/orders/orders";
+import { parseDeliveryOptions } from "@/lib/orders/delivery";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const row = await serviceById((await params).id);
@@ -49,7 +50,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
           <h2>Price and order</h2>
           {own ? <p className="muted">This is your service. <Link href={`/workspace/services/${x.id}`}>Edit prices</Link></p> : null}
           <ServiceOrderForm serviceId={x.id} template={t} pricing={pricing} currency={x.currency} designFeeMinor={x.designFeeMinor} sampleFeeMinor={x.sampleFeeMinor}
-            depositBps={settings?.depositBps ?? 10000} canOrder={!!s && !own} signInHref={`/sign-in?next=/services/${x.id}`} />
+            deliveryOptions={parseDeliveryOptions(settings?.deliveryOptions)} depositBps={settings?.depositBps ?? 10000} canOrder={!!s && !own} signInHref={`/sign-in?next=/services/${x.id}`} />
         </aside>
       </div>
     </div>

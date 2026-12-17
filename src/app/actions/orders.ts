@@ -8,7 +8,8 @@ import { requireSession, type Session } from "@/lib/auth";
 import { BillingError } from "@/lib/billing/paystack";
 import { selectionSchema } from "@/lib/catalog/pricing";
 import { money } from "@/lib/format";
-import type { FormState } from "@/lib/forms";
+import { priceMinor, type FormState } from "@/lib/forms";
+import { deliveryOptionSchema, type DeliveryOption } from "@/lib/orders/delivery";
 import { gateWrite } from "@/lib/gate";
 import { filesFrom } from "@/lib/media";
 import { notifyOrder } from "@/lib/notify";
@@ -20,8 +21,10 @@ import { canManage } from "@/lib/team";
 const uuid = z.string().uuid();
 const text = (form: FormData, name: string, max = 2000) => String(form.get(name) ?? "").trim().slice(0, max);
 function delivery(form: FormData) {
-  const d = form.get("delivery") === "deliver" ? "deliver" as const : "collect" as const;
-  return { delivery: d, address: d === "deliver" ? text(form, "address", 500) : "", notes: text(form, "notes") };
+  // "collect", "deliver" (seller has no options: cost agreed) or "opt:<id>" (one of the seller's delivery options).
+  const raw = String(form.get("delivery") ?? "collect");
+  const d = raw === "collect" ? "collect" as const : "deliver" as const;
+  return { delivery: d, optionId: raw.startsWith("opt:") ? raw.slice(4) : undefined, address: d === "deliver" ? text(form, "address", 500) : "", notes: text(form, "notes") };
 }
 
 async function orderRow(id: string) {
@@ -198,4 +201,30 @@ export async function saveDepositSetting(form: FormData) {
   if (canManage(s) && [10, 20, 30, 40, 50, 60, 70, 80, 90, 100].includes(pct)) await saveDeposit(s, pct * 100);
   revalidatePath("/workspace/payouts");
   redirect("/workspace/payouts?saved=1");
+}
+
+/** The seller's delivery options (zone × method, flat fee or agreed per order). Owner/admin only. */
+export async function saveDeliveryOptions(_: FormState, form: FormData): Promise<FormState> {
+  const s = await sellerAdmin();
+  if (!canManage(s)) return { error: "Only an owner or admin can change delivery options." };
+  const rows = form.getAll("deliveryOption");
+  if (rows.length > 12) return { error: "Add up to 12 delivery options." };
+  const options: DeliveryOption[] = [];
+  const errors: Record<string, string> = {};
+  rows.forEach((entry, i) => {
+    let raw: Record<string, unknown> = {};
+    try { raw = typeof entry === "string" && entry.length < 4096 ? JSON.parse(entry) : {}; } catch { /* reported below */ }
+    const fee = String(raw.fee ?? "").trim();
+    const feeMinor = fee ? priceMinor(fee) : null;
+    if (fee && feeMinor === null) { errors[`option${i}`] = "Enter a valid fee, 0 for free, or leave it empty to agree it per order."; return; }
+    const p = deliveryOptionSchema.safeParse({ id: String(raw.id ?? ""), zone: raw.zone, method: raw.method, area: String(raw.area ?? ""), feeMinor, terms: String(raw.terms ?? "") });
+    if (!p.success) errors[`option${i}`] = p.error.issues[0]?.message ?? "Check this option.";
+    else if (options.some((o) => o.id === p.data.id)) errors[`option${i}`] = "Duplicate option.";
+    else options.push(p.data);
+  });
+  if (Object.keys(errors).length) return { errors };
+  await db.insert(schema.sellerSettings).values({ orgId: s.org.id, deliveryOptions: options })
+    .onConflictDoUpdate({ target: schema.sellerSettings.orgId, set: { deliveryOptions: options, updatedAt: new Date() } });
+  revalidatePath("/", "layout");
+  redirect("/workspace/delivery?saved=1");
 }

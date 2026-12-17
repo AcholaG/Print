@@ -1,4 +1,5 @@
 import "server-only";
+import { goodsShare } from "./delivery";
 import { randomBytes } from "node:crypto";
 import { and, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -32,7 +33,7 @@ export async function startOrderPayment(s: Session, orderId: string) {
   const seller = await sellerSettings(o.sellerOrgId);
   if (!seller?.subaccountCode) throw new BillingError("This seller hasn’t set up how they get paid yet. We’ve let them know; please try again later.");
   const reference = `${ORDER_REFERENCE_PREFIX}${randomBytes(9).toString("hex")}`;
-  const commission = commissionOf(due.amount, o.commissionBps);
+  const commission = commissionOf(goodsShare(due.amount, o.totalMinor, o.deliveryFeeMinor), o.commissionBps); // none on delivery
   await db.insert(schema.orderPayments).values({ orderId: o.id, purpose: due.purpose, method: "paystack", reference, amountMinor: due.amount, commissionMinor: commission, currency: o.currency, email: s.user.email });
   const r = await paystack<{ authorization_url: string }>("/transaction/initialize", {
     method: "POST",

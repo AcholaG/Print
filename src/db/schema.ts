@@ -230,6 +230,8 @@ export const sellerSettings = pgTable("seller_settings", {
   accountName: text("account_name"),
   // Share of the total the buyer pays when ordering, in basis points: 10000 = full payment up front.
   depositBps: integer("deposit_bps").notNull().default(10000),
+  // Delivery the seller offers (lib/orders/delivery.ts): zone × method with a flat fee, or a fee agreed per order.
+  deliveryOptions: jsonb("delivery_options").notNull().default([]),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [check("seller_deposit", sql`${t.depositBps} between 1000 and 10000`)]);
 
@@ -265,6 +267,9 @@ export const orders = pgTable("orders", {
   notes: text("notes").notNull().default(""),
   delivery: text("delivery").notNull().default("collect"),
   deliveryAddress: text("delivery_address").notNull().default(""),
+  // The seller's delivery option the buyer chose (a snapshot) and its fee, included in total_minor. No commission on it.
+  deliveryOption: jsonb("delivery_option"),
+  deliveryFeeMinor: bigint("delivery_fee_minor", { mode: "number" }).notNull().default(0),
   status: orderStatus("status").notNull().default("awaiting_payment"),
   createdAt: created(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

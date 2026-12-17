@@ -2,6 +2,7 @@
 import type { ProductOffer } from "../src/lib/catalogue.ts";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir } from "node:fs/promises";
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "../src/db/schema.ts";
@@ -98,7 +99,9 @@ const services: { key: string; org: string; template: string; title: string; des
     pricing: { base: 5_000, pages: { "size:a5-size": { bw: 200, colour: 1_000 }, "size:a4-size": { bw: 400, colour: 1_800 }, "inner-paper:bond-paper-80-gsm": { bw: 100, colour: 100 }, "inner-paper:art-paper": { bw: 300, colour: 300 } },
       addons: { "cover-finish:no-lamination": 0, "cover-finish:matt-lamination": 3_000, "cover-finish:gloss-lamination": 3_000, "binding:saddle-stitch-staples": 2_000, "binding:perfect-binding": 8_000 }, tiers: [{ minQty: 50, discountBps: 500 }, { minQty: 200, discountBps: 1000 }], minQty: 1 } },
   { key: "pearl-banners", org: "pearl-sign-textile", template: "banners", title: "Event banners", description: "Banners printed to your size; eyelets and hemming available.", leadTimeDays: 2, designFeeMinor: 200_000, sampleFeeMinor: null,
-    pricing: { variants: { "material=flex-banner": 60_000, "material=satin-banner": 90_000, "material=backlit-banner": 120_000 }, addons: { "finishing:no-finishing": 0, "finishing:eyelets": 15_000, "finishing:pole-pockets": 30_000 }, minQty: 1, maxQty: 20 } },
+    pricing: { variants: { "material=flex-banner": 60_000, "material=satin-banner": 90_000, "material=backlit-banner": 120_000 }, addons: { "finishing:no-finishing": 0, "finishing:eyelets": 15_000, "finishing:pole-pockets": 30_000, "installation:no-installation": 0, "installation:hanging-and-installation": 25_000 }, minQty: 1, maxQty: 20 } },
+  { key: "pearl-pasting", org: "pearl-sign-textile", template: "sticker-pasting", title: "Sticker pasting", description: "Our team pastes stickers and vinyl on walls, glass and vehicles in Kampala.", leadTimeDays: 1, designFeeMinor: null, sampleFeeMinor: null,
+    pricing: { variants: { "surface=wall": 40_000, "surface=glass-or-window": 50_000, "surface=vehicle-body": 70_000 }, addons: { "old-graphics:nothing-to-remove": 0, "old-graphics:remove-old-graphics-first": 20_000 }, minQty: 1 } },
   { key: "pearl-tshirts", org: "pearl-sign-textile", template: "tshirts", title: "Branded T-shirts", description: "Cotton T-shirts, screen or digital print.", leadTimeDays: 5, designFeeMinor: 100_000, sampleFeeMinor: 0,
     pricing: { variants: { "print=text-or-one-colour|print-position=front": 65_000, "print=full-colour-image|print-position=front": 85_000, "print=full-colour-image|print-position=front-and-back": 120_000 },
       choices: { "colour:white": true, "colour:black": true, "colour:red": true, "colour:royal-blue": true }, addons: { "sizes:s": 0, "sizes:m": 0, "sizes:l": 0, "sizes:xl": 5_000, "sizes:xxl": 10_000 }, tiers: [{ minQty: 50, discountBps: 500 }], minQty: 10 } },
@@ -150,9 +153,24 @@ try {
       await tx.insert(schema.products).values({ ...product, ...store, id: id(`product:${product.title}`), orgId: orgId(org) })
         .onConflictDoUpdate({ target: schema.products.id, set: store });
     }
-    await tx.insert(schema.services).values(services.map(({ key, org, ...svc }) => ({ ...svc, id: id(`service:${key}`), orgId: orgId(org) }))).onConflictDoNothing();
+    await tx.insert(schema.services).values(services.map(({ key, org, ...svc }) => ({ ...svc, id: id(`service:${key}`), orgId: orgId(org) })))
+      .onConflictDoUpdate({ target: schema.services.id, set: { pricing: sql`excluded.pricing` } });
     // Pearl asks for a 50% deposit; the others take full payment when ordering.
     await tx.insert(schema.sellerSettings).values({ orgId: orgId("pearl-sign-textile"), depositBps: 5000 }).onConflictDoNothing();
+    // Delivery options (fictional fees in cents): flat fees are added to orders; empty fee = agreed per order.
+    const delivery: Record<string, unknown[]> = {
+      "miale-print-studio": [
+        { id: "cbdwalk", zone: "within_town", method: "walking", area: "Nairobi CBD", feeMinor: 20_000, terms: "Same day if ready by 3 pm" },
+        { id: "nbiboda", zone: "within_town", method: "motorbike", area: "Nairobi (Westlands, Kilimani, Upper Hill, Industrial Area)", feeMinor: 45_000, terms: "Parcels up to 20 kg" },
+        { id: "upcountry", zone: "outside_town", method: "courier", area: "Major towns in Kenya", feeMinor: null, terms: "Courier cost agreed per order; 1–2 days" },
+      ],
+      "soko-paper-and-board": [
+        { id: "pickup", zone: "within_town", method: "pickup", area: "Nairobi and Athi River", feeMinor: 250_000, terms: "Up to 1 tonne" },
+        { id: "lorry", zone: "outside_town", method: "lorry", area: "Nairobi to Nakuru, Eldoret and Mombasa", feeMinor: null, terms: "Quoted by load and distance" },
+      ],
+    };
+    for (const [org, deliveryOptions] of Object.entries(delivery))
+      await tx.insert(schema.sellerSettings).values({ orgId: orgId(org), deliveryOptions }).onConflictDoUpdate({ target: schema.sellerSettings.orgId, set: { deliveryOptions } });
     await tx.insert(schema.shortlists).values({ orgId: orgId("eastland-retail-group"), memberOrgId: orgId("pearl-sign-textile") }).onConflictDoNothing();
     await tx.insert(schema.opportunityInvitations).values({ opportunityId: opportunityId("invited"), orgId: orgId("pearl-sign-textile") }).onConflictDoNothing();
   });

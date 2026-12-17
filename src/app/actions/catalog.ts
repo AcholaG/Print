@@ -55,7 +55,7 @@ export async function saveService(_: FormState, form: FormData): Promise<FormSta
   for (const c of combos(t)) variants[c.key] = t.kind === "book" ? null : read(`v:${c.key}`);
   for (const g of t.groups) for (const o of g.options) {
     const k = optKey(g.id, o.id);
-    if (g.role === "addon" || g.role === "sizes") addons[k] = read(`a:${k}`);
+    if (g.role === "addon" || g.role === "areaAddon" || g.role === "sizes") addons[k] = read(`a:${k}`);
     else if (g.role === "choice") choices[k] = form.get(`c:${k}`) === "1";
     else if (g.role === "page") pages[k] = { bw: read(`pg:${k}:bw`), colour: read(`pg:${k}:colour`) };
   }

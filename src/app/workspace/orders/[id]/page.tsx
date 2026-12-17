@@ -8,6 +8,7 @@ import { requireSession } from "@/lib/auth";
 import { paystackEnabled } from "@/lib/billing/paystack";
 import { formatDate, money } from "@/lib/format";
 import { amountDue, orderFor, sellerSettings, STATUS_LABEL } from "@/lib/orders/orders";
+import { deliveryLabel, parseDeliveryOptions } from "@/lib/orders/delivery";
 
 const EVENT_LABEL: Record<string, string> = {
   placed: "Order placed", paid: "Payment", files_design: "Design files added", files_proof: "Files from the seller", proof_sent: "Sent for approval",
@@ -33,6 +34,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const data = await orderFor(id, s);
   if (!data) notFound();
   const { order: o, role, buyer, seller, events, files, payments, review } = data;
+  const ship = o.deliveryOption ? parseDeliveryOptions([o.deliveryOption])[0] ?? null : null;
   const due = amountDue(o);
   const online = paystackEnabled();
   const sellerReady = online ? !!(await sellerSettings(o.sellerOrgId))?.subaccountCode : false;
@@ -55,7 +57,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <h2>What was ordered</h2>
           <ul className="plain-list">{(spec.summary ?? []).map((l) => <li key={l}>{l}</li>)}</ul>
           {print && o.designMode !== "none" ? <p className="small">Design: {o.designMode === "request" ? "the printer designs it" : "the buyer’s files"}{o.sampleRequested ? " · sample before production" : ""}</p> : null}
-          <p className="small">{o.delivery === "deliver" ? `Deliver to: ${o.deliveryAddress}` : "Collection from the seller"}</p>
+          <p className="small">{o.delivery === "deliver" ? <>{ship ? <>{deliveryLabel(ship)}{ship.terms ? ` (${ship.terms})` : ""}<br /></> : null}Deliver to: {o.deliveryAddress}{ship && ship.feeMinor == null ? <><br /><span className="muted">Delivery fee agreed with the seller and paid outside Printopia.</span></> : null}</> : "Collection from the seller"}</p>
           {o.notes ? <p className="pre small">Notes: {o.notes}</p> : null}
           <p className="small"><Link href={`/companies/${isBuyer ? seller.slug : buyer.slug}`}>{isBuyer ? seller.name : buyer.name}</Link> · <Link href={`/messages?to=${isBuyer ? o.sellerOrgId : o.buyerOrgId}`}>Message</Link></p>
         </section>
@@ -66,6 +68,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           {spec.discountMinor ? <p><span>Quantity discount ({(spec.discountBps ?? 0) / 100}%)</span><b>−{money(o.currency, spec.discountMinor)}</b></p> : null}
           {o.designFeeMinor ? <p><span>Design</span><b>{money(o.currency, o.designFeeMinor)}</b></p> : null}
           {o.sampleRequested ? <p><span>Sample</span><b>{o.sampleFeeMinor ? money(o.currency, o.sampleFeeMinor) : "Free"}</b></p> : null}
+          {ship && ship.feeMinor != null ? <p><span>Delivery</span><b>{o.deliveryFeeMinor ? money(o.currency, o.deliveryFeeMinor) : "Free"}</b></p> : null}
           <p className="order-total"><span>Total</span><b>{money(o.currency, o.totalMinor)}</b></p>
           <p><span>Paid</span><b>{money(o.currency, o.paidMinor)}</b></p>
           {due.amount && o.status !== "cancelled" ? <p><span>{due.purpose === "deposit" ? `Deposit due (${o.depositBps / 100}%)` : due.purpose === "balance" ? "Balance due" : "Due"}</span><b>{money(o.currency, due.amount)}</b></p> : null}

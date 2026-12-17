@@ -17,7 +17,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
   const deposit = (settings?.depositBps ?? 10000) / 100;
   return (
     <>
-      <PageHead title="Payouts" intro={`Clients pay on Printopia through Paystack. Each payment goes straight to your account; Printopia’s commission (${commission / 100}% of each order) and Paystack’s fee are deducted automatically.`} />
+      <PageHead title="Payouts" intro={`Clients pay on Printopia through Paystack. Each payment goes straight to your account; Printopia’s commission (${commission / 100}% of each order, not charged on delivery fees) and Paystack’s fee are deducted automatically.`} />
       {sp.saved ? <Notice>Saved.</Notice> : null}
       <section className="ws-panel">
         <h2>Payout account</h2>

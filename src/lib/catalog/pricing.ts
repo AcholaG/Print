@@ -43,7 +43,9 @@ export const selectionSchema = z.object({
   quantity: z.number().int().min(0).max(1e7),
   dims: z.object({ w: z.number().positive().max(1e5), h: z.number().positive().max(1e5), d: z.number().positive().max(1e5).optional() }).nullable().optional(),
   pages: z.number().int().min(1).max(10000).nullable().optional(),
-  colour: z.enum(["bw", "colour"]).nullable().optional(),
+  colour: z.enum(["bw", "colour", "mixed"]).nullable().optional(),
+  /** book, mixed: how many of the pages are in colour (the rest black & white). */
+  colourPages: z.number().int().min(0).max(10000).nullable().optional(),
 });
 export type Selection = z.infer<typeof selectionSchema>;
 
@@ -95,6 +97,7 @@ export function runsFor(p: Pricing, key: string) {
 export function priceOf(t: Template, p: Pricing, sel: Selection): Quote {
   const summary: string[] = [];
   let extras = p.base; // per piece
+  let areaExtra = 0; // area: per m²/ft², added to the variant rate
   for (const g of t.groups) {
     if (g.role === "sizes") continue;
     const avail = offered(t, p, g);
@@ -103,6 +106,7 @@ export function priceOf(t: Template, p: Pricing, sel: Selection): Quote {
     if (!o) throw new PriceError(`Choose ${g.label.toLowerCase()}.`);
     summary.push(`${g.label}: ${o.label}`);
     if (g.role === "addon") extras += p.addons[optKey(g.id, o.id)] ?? 0;
+    if (g.role === "areaAddon") areaExtra += p.addons[optKey(g.id, o.id)] ?? 0;
   }
   const key = comboKey(t, sel.choices);
   const runs = runsFor(p, key);
@@ -116,7 +120,7 @@ export function priceOf(t: Template, p: Pricing, sel: Selection): Quote {
     const a = t.area!, d = sel.dims;
     if (!d) throw new PriceError(`Enter the width and height in ${a.unit}.`);
     if (d.w < a.minW || d.w > a.maxW || d.h < a.minH || d.h > a.maxH) throw new PriceError(`Width must be ${a.minW}–${a.maxW} ${a.unit} and height ${a.minH}–${a.maxH} ${a.unit}.`);
-    piece = Math.round((rate ?? 0) * d.w * d.h * AREA_TO_PRICE_UNIT[a.unit]);
+    piece = Math.round(((rate ?? 0) + areaExtra) * d.w * d.h * AREA_TO_PRICE_UNIT[a.unit]);
     summary.push(`Size: ${fmt(d.w)} × ${fmt(d.h)} ${a.unit}`);
   } else if (t.kind === "box") {
     const b = t.box!, d = sel.dims;
@@ -128,13 +132,16 @@ export function priceOf(t: Template, p: Pricing, sel: Selection): Quote {
   } else if (t.kind === "book") {
     const bk = t.book!, n = sel.pages ?? 0, mode = sel.colour ?? "bw";
     if (n < bk.minPages || n > bk.maxPages || (bk.pageStep > 1 && n % bk.pageStep)) throw new PriceError(`Pages must be ${bk.minPages}–${bk.maxPages}${bk.pageStep > 1 ? `, in steps of ${bk.pageStep}` : ""}.`);
+    // Mixed: some pages in colour, the rest black & white, each at its own per-page price.
+    const nc = mode === "colour" ? n : mode === "mixed" ? sel.colourPages ?? 0 : 0;
+    if (mode === "mixed" && (nc < 1 || nc >= n)) throw new PriceError("Enter how many pages are in colour (fewer than the total).");
     for (const g of t.groups.filter((x) => x.role === "page")) {
       const x = p.pages[optKey(g.id, sel.choices[g.id])];
-      const per = x?.[mode];
-      if (per == null) throw new PriceError(`${mode === "colour" ? "Colour" : "Black & white"} isn’t offered for that ${g.label.toLowerCase()}.`);
-      piece += per * n;
+      if (nc && x?.colour == null) throw new PriceError(`Colour isn’t offered for that ${g.label.toLowerCase()}.`);
+      if (n - nc && x?.bw == null) throw new PriceError(`Black & white isn’t offered for that ${g.label.toLowerCase()}.`);
+      piece += (x?.colour ?? 0) * nc + (x?.bw ?? 0) * (n - nc);
     }
-    summary.push(`Pages: ${n} (${mode === "colour" ? "colour" : "black & white"})`);
+    summary.push(`Pages: ${n} (${mode === "colour" ? "colour" : mode === "mixed" ? `${nc} colour, ${n - nc} black & white` : "black & white"})`);
   }
 
   // Lines: per size for apparel, otherwise one.

@@ -16,11 +16,11 @@ export async function WorkspaceNav({ s }: { s: Session }) {
   const requests: WsItem = { href: "/workspace/requests", label: kind === "individual" ? "My print jobs" : kind === "corporate" ? "Tenders and requests" : "My requests", icon: "rfq", count: toDecide };
   const groups: { label: string; items: WsItem[] }[] = [{ label: "Home", items: [{ href: "/workspace", label: "Overview", icon: "home", exact: true }] }];
   if (kind === "printer") {
-    groups.push({ label: "Sell", items: [{ href: "/workspace/orders", label: "Orders", icon: "receipt" }, { href: "/workspace/services", label: "Services and prices", icon: "print" }, { href: "/workspace/payouts", label: "Payouts", icon: "trend" }] });
+    groups.push({ label: "Sell", items: [{ href: "/workspace/orders", label: "Orders", icon: "receipt" }, { href: "/workspace/services", label: "Services and prices", icon: "print" }, { href: "/workspace/delivery", label: "Delivery", icon: "truck" }, { href: "/workspace/payouts", label: "Payouts", icon: "trend" }] });
     groups.push({ label: "Win work", items: [{ href: "/jobs", label: "Print jobs", icon: "spark" }, { href: "/tenders", label: "Tenders", icon: "tender" }, { href: "/trade", label: "Trade printing", icon: "layers" }, { href: "/workspace/quotes", label: "Quotations and bids", icon: "quote" }] });
     groups.push({ label: "Buy", items: [requests, { href: "/suppliers", label: "Supplier marketplace", icon: "cart" }] });
   } else if (kind === "supplier") {
-    groups.push({ label: "Sell", items: [{ href: "/workspace/orders", label: "Orders", icon: "receipt" }, { href: "/workspace/listings", label: "Store", icon: "tag" }, { href: "/workspace/payouts", label: "Payouts", icon: "trend" }, { href: "/suppliers?tab=requests", label: "Supply requests", icon: "spark" }, { href: "/workspace/quotes", label: "Quotations sent", icon: "quote" }] });
+    groups.push({ label: "Sell", items: [{ href: "/workspace/orders", label: "Orders", icon: "receipt" }, { href: "/workspace/listings", label: "Store", icon: "tag" }, { href: "/workspace/delivery", label: "Delivery", icon: "truck" }, { href: "/workspace/payouts", label: "Payouts", icon: "trend" }, { href: "/suppliers?tab=requests", label: "Supply requests", icon: "spark" }, { href: "/workspace/quotes", label: "Quotations sent", icon: "quote" }] });
   } else if (kind === "corporate") {
     groups.push({ label: "Procurement", items: [requests, { href: "/workspace/orders", label: "Orders", icon: "receipt" }, { href: "/workspace/shortlist", label: "Shortlist", icon: "clients" }, { href: "/companies?tab=printer", label: "Find printers", icon: "building" }] });
   } else {

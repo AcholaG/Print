@@ -9,6 +9,7 @@ import { productById } from "@/lib/catalog/data";
 import { money } from "@/lib/format";
 import { logoUrl, mediaUrl } from "@/lib/media-url";
 import { sellerSettings } from "@/lib/orders/orders";
+import { parseDeliveryOptions } from "@/lib/orders/delivery";
 import { parseOffer } from "@/lib/catalogue";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -45,7 +46,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           {own ? <p className="muted">This is your product. <Link href={`/workspace/listings/${p.id}`}>Edit</Link></p> : null}
           {p.priceMinor && (p.stock == null || p.stock > 0) ? (
             <ProductOrderForm productId={p.id} priceMinor={p.priceMinor} currency={p.currency} unitLabel={p.unitLabel} minQty={p.minQty} stock={p.stock}
-              offer={parseOffer(p.offer)} depositBps={settings?.depositBps ?? 10000} canOrder={!!s && !own} signInHref={`/sign-in?next=/products/${p.id}`} />
+              offer={parseOffer(p.offer)} deliveryOptions={parseDeliveryOptions(settings?.deliveryOptions)} depositBps={settings?.depositBps ?? 10000} canOrder={!!s && !own} signInHref={`/sign-in?next=/products/${p.id}`} />
           ) : <p className="muted">{p.priceMinor ? "Out of stock." : "No price listed."} <Link href={s ? `/messages?to=${p.orgId}` : "/sign-in"}>Message {seller.name}</Link></p>}
         </aside>
       </div>

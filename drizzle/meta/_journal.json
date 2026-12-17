@@ -85,6 +85,13 @@
       "when": 1797511486536,
       "tag": "0011_supplier_tenders_promotions_offers",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797512265599,
+      "tag": "0012_delivery_options",
+      "breakpoints": true
     }
   ]
 }

@@ -39,6 +39,6 @@ export const isBusiness = (org: OrgKind) => org === "printer" || org === "suppli
 
 export const regions = ["Nairobi, Kenya", "Mombasa, Kenya", "Kisumu, Kenya", "Nakuru, Kenya", "Eldoret, Kenya", "Kampala, Uganda", "Dar es Salaam, Tanzania", "Arusha, Tanzania", "Kigali, Rwanda", "Addis Ababa, Ethiopia", "Juba, South Sudan"];
 export const currencies = ["KES", "UGX", "TZS", "RWF", "ETB", "SSP", "USD"];
-export const productCategories = ["Paper & substrates", "Packaging materials", "Inks & consumables", "Machinery", "Technical services", "Other"];
+export const productCategories = ["Paper & substrates", "Packaging materials", "Inks & consumables", "Machinery", "Technical services", "Branding & installation", "Delivery & courier", "Other"];
 export const POST_KINDS = { update: "Update", portfolio: "Portfolio", announcement: "Announcement" } as const;
 export type PostKind = keyof typeof POST_KINDS;
