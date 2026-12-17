@@ -10,6 +10,8 @@ import { Avatar, Reputation } from "@/components/ui";
 import { ACCOUNT, canPost, regions, type OrgKind } from "@/lib/accounts";
 import { getSession } from "@/lib/auth";
 import { categoryLabels, SUPPLY_CATEGORIES } from "@/lib/categories";
+import { ProductCard, ServiceCard } from "@/components/catalog/Cards";
+import { listServices, listStore } from "@/lib/catalog/data";
 import { activityFor, businessCounts, categoryCounts, companiesToDiscover, openCounts, showcase } from "@/lib/data/home";
 import { listOpen } from "@/lib/data/opportunities";
 import { featuredOrgs, topPrinters, TOP_WINDOW_DAYS } from "@/lib/data/orgs";
@@ -66,6 +68,9 @@ export default async function DiscoverPage() {
     companiesToDiscover(3), featuredOrgs(["printer", "supplier"], 4), topPrinters(5), showcase(6),
     s ? activityFor(s.org.id, s.org.kind) : Promise.resolve([]), businessCounts(),
   ]);
+  // Priced services and store products, like a shop's product rows. Shown only when there are some.
+  const [printProducts, storeProducts] = await Promise.all([listServices({ limit: 8 }), listStore({ limit: 12 })]);
+  const pricedStore = storeProducts.filter((r) => r.product.priceMinor).slice(0, 4);
   const openWork = counts.print_job + counts.tender;
   const showTrust = biz.printers + biz.suppliers >= TRUST_MIN_BUSINESSES;
 
@@ -127,6 +132,13 @@ export default async function DiscoverPage() {
           ))}</div>
         </section>
 
+        {printProducts.length ? (
+          <section>
+            <Head title="Order printing online" sub="Fixed prices from printers: choose your options, upload your design, pay and track it." href="/companies?tab=printer" link="All printers" />
+            <div className="buy-grid">{printProducts.map((row) => <ServiceCard key={row.service.id} row={row} />)}</div>
+          </section>
+        ) : null}
+
         {companies.length ? (
           <section>
             <Head title="Printing companies" href="/companies?tab=printer" link="Browse all printers" />
@@ -181,6 +193,13 @@ export default async function DiscoverPage() {
             <div className="home-featured">{featured.map(({ org }) => (
               <Link key={org.id} className="vendor-chip" href={`/companies/${org.slug}`}><Avatar name={org.name} kind={org.kind} src={logoUrl(org.logoKey)} /><span><b>{org.name}</b><small className="muted">{ACCOUNT[org.kind].short} · {org.location.split(",")[0]}</small></span><span className="tag">Featured</span></Link>
             ))}</div>
+          </section>
+        ) : null}
+
+        {pricedStore.length ? (
+          <section>
+            <Head title="Supplies for printers" sub="Paper, inks, machinery and parts you can order and pay for on Printopia." href="/suppliers?tab=products" link="All supplies" />
+            <div className="buy-grid">{pricedStore.map((row) => <ProductCard key={row.product.id} row={row} />)}</div>
           </section>
         ) : null}
 

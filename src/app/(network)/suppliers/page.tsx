@@ -1,6 +1,7 @@
+import { ProductCard } from "@/components/catalog/Cards";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Package, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Empty, PageIntro } from "@/components/ui";
 import { OpportunityCard } from "@/components/network/Cards";
 import { Filters } from "@/components/network/Filters";
@@ -19,7 +20,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Se
     <>
       <PageIntro eyebrow="Supplier marketplace" title="Supplier marketplace" subtitle="Paper, boards, inks, machinery and technical services for printers, and the supply requests suppliers quote on."
         action={s && hasListings(s.org.kind) ? <Link className="primary" href="/workspace/listings/new"><Plus size={18} />Add listing</Link> : null} />
-      <Filters tabs={[{ value: "", label: "All" }, { value: "requests", label: "Supply requests" }, { value: "products", label: "Products and services" }]} />
+      <Filters tabs={[{ value: "", label: "All" }, { value: "requests", label: "Supply requests" }, { value: "products", label: "Store" }]} />
       {sp.tab !== "products" ? (
         <>
           <div className="split section-heading"><h2>Supply requests</h2>{s && canPost(s.org.kind, "supply_request") ? <Link className="secondary" href="/workspace/requests/new?kind=supply"><Plus size={16} /> Request supplies</Link> : null}</div>
@@ -28,18 +29,9 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Se
       ) : null}
       {sp.tab !== "requests" ? (
         <>
-          <h2 className="section-heading">Products and services</h2>
-          <div className="company-grid">
-            {products.length ? products.map(({ product: p, supplier }) => (
-              <article className="card product" key={p.id}>
-                <div className="product-icon"><Package size={34} /></div>
-                <span className="tag">{p.category}</span>
-                <h3>{p.title}</h3>
-                <p className="muted"><Link href={`/companies/${supplier.slug}`}>{supplier.name}</Link> · {supplier.location}</p>
-                <p>{p.description}</p>
-                {viewer && viewer.orgId !== p.orgId ? <Link className="primary" href={`/messages?to=${p.orgId}`}>Request pricing</Link> : null}
-              </article>
-            )) : <Empty>No matching products.</Empty>}
+          <h2 className="section-heading">Store</h2>
+          <div className="buy-grid">
+            {products.length ? products.map(({ product: p, supplier }) => <ProductCard key={p.id} row={{ product: p, seller: { ...supplier, verifiedAt: null } }} />) : <Empty>No matching products.</Empty>}
           </div>
         </>
       ) : null}

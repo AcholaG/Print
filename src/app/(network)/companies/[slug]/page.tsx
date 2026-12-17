@@ -14,7 +14,8 @@ import { OpportunityCard, PostCard } from "@/components/network/Cards";
 import { ACCOUNT } from "@/lib/accounts";
 import { listPosts } from "@/lib/data/feed";
 import { listOpen } from "@/lib/data/opportunities";
-import { listProducts } from "@/lib/data/misc";
+import { listServices, listStore } from "@/lib/catalog/data";
+import { ProductCard, ServiceCard } from "@/components/catalog/Cards";
 import { orgBySlug, reviewsOf } from "@/lib/data/orgs";
 import { formatDate } from "@/lib/format";
 import { logoUrl } from "@/lib/media-url";
@@ -37,10 +38,11 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
     if (!isBot(ua)) after(() => countProfileView(org.id).catch(() => undefined));
   }
   const back = `/companies/${org.slug}`;
-  const [posts, products, open, reviews] = await Promise.all([
-    listPosts({ orgId: org.id, viewerUserId: s?.user.id, limit: 10 }), listProducts({ orgId: org.id }),
+  const [posts, products, open, reviews, services] = await Promise.all([
+    listPosts({ orgId: org.id, viewerUserId: s?.user.id, limit: 10 }), listStore({ orgId: org.id }),
     listOpen({ limit: 50 }).then((rows) => rows.filter((r) => r.op.orgId === org.id)),
     org.kind === "printer" || org.kind === "supplier" ? reviewsOf(org.id) : [],
+    org.kind === "printer" ? listServices({ orgId: org.id }) : [],
   ]);
   const shortlistMode = s && s.org.id !== org.id && canShortlist(s.org.kind) && shortlistable(org.kind);
   const onShortlist = shortlistMode ? await isShortlisted(s.org.id, org.id) : false;
@@ -79,13 +81,22 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
         </div>
       </article>
       {open.length ? <><h2 className="section-heading">Open opportunities</h2>{open.map((r) => <OpportunityCard key={r.op.id} row={r} viewer={viewer} saved={saved.has(r.op.id)} back={back} />)}</> : null}
+      {services.length || (org.kind === "printer" && viewer?.orgId === org.id) ? (
+        <section id="services" className="company-listings">
+          <div className="split section-heading">
+            <h2>Services and prices</h2>
+            {viewer?.orgId === org.id ? <Link className="secondary" href="/workspace/services">Manage services</Link> : null}
+          </div>
+          {services.length ? <div className="buy-grid">{services.map((row) => <ServiceCard key={row.service.id} row={row} showSeller={false} />)}</div> : <Empty>No priced services yet.</Empty>}
+        </section>
+      ) : null}
       {products.length || org.kind === "supplier" ? (
         <section id={org.kind === "supplier" ? "store" : undefined} className="company-listings">
           <div className="split section-heading">
             <h2>{org.kind === "supplier" ? "Store" : "Products and services"}</h2>
             {org.kind === "supplier" && viewer?.orgId === org.id ? <Link className="secondary" href="/workspace/listings">Manage Store</Link> : null}
           </div>
-          {products.length ? <div className="company-grid">{products.map(({ product: p }) => <article className="card product" key={p.id}><span className="tag">{p.category}</span><h3>{p.title}</h3><p>{p.description}</p></article>)}</div> : <Empty>No listings yet.</Empty>}
+          {products.length ? <div className="buy-grid">{products.map((row) => <ProductCard key={row.product.id} row={row} showSeller={false} />)}</div> : <Empty>No listings yet.</Empty>}
         </section>
       ) : null}
       {reviews.length ? (

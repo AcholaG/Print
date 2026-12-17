@@ -14,7 +14,8 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // No "assets" binding: the ~24 static files are built into the Worker (scripts/embed-assets.mjs, custom-worker.ts).
   // Logos and post photos (src/lib/storage.ts). Served through /media, never directly.
-  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "print-media" }],
+  // MEDIA: public images served through /media. FILES: private order files (designs, proofs), served only to the order's two sides.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "print-media" }, { "binding": "FILES", "bucket_name": "printopia-files" }],
   // Hourly, at minute 7: payment re-checks, Industrial Journal events, clean-up. Hourly so Neon can scale to zero.
   "triggers": { "crons": ["7 * * * *"] },
   "vars": {

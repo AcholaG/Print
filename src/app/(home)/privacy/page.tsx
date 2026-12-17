@@ -30,6 +30,8 @@ export default function PrivacyPage() {
             <tr><td>What you post and send</td><td>Feed posts and photos, comments and likes, print jobs and tenders, bids and quotations, messages, saved items, shortlists, ratings and reviews, and reports you make.</td></tr>
             <tr><td>Team invitations</td><td>The email address of a colleague you invite, and who invited them.</td></tr>
             <tr><td>Business verification</td><td>The registration number, tax PIN if given, and registration document you send us.</td></tr>
+            <tr><td>Orders</td><td>What you ordered or sold, prices, quantities, notes, delivery address, the order’s timeline, and design files, proofs and sample photos (kept in private storage, shared only between the buyer, the seller and Printopia staff).</td></tr>
+            <tr><td>Order payments and payouts</td><td>Amounts, status and Paystack references for order payments. For sellers: the bank, the last four digits of the account and the account name, and a Paystack subaccount code; the full account number goes to Paystack.</td></tr>
             <tr><td>Plan payments</td><td>The plan, amount, currency, status and Paystack reference. Card and mobile-money details go to Paystack, not to us.</td></tr>
             <tr><td>Sign-in and security</td><td>A session cookie and session records (stored as hashes), one-time email links (stored as hashes), and technical logs our hosting provider keeps when you use the site, such as IP address, browser and the page requested.</td></tr>
             <tr><td>Profile statistics</td><td>A daily count of profile views for each business. We don’t record who viewed a profile.</td></tr>
@@ -42,6 +44,7 @@ export default function PrivacyPage() {
         <ul>
           <li><b>Public:</b> organization profiles (except individual clients’ profiles are not listed in the directory or search engines), feed posts and comments, open print jobs and tenders with the name of the organization that posted them, and reviews with the reviewer’s organization name.</li>
           <li><b>Only the client’s organization:</b> bids and quotations on its requests.</li>
+          <li><b>Only the buyer and the seller:</b> an order, its files and its payments.</li>
           <li><b>Only the invited businesses:</b> invite-only tenders.</li>
           <li><b>Only the two organizations:</b> messages between them.</li>
           <li><b>Only your organization:</b> your shortlist, saved items, team and payments.</li>
@@ -54,7 +57,7 @@ export default function PrivacyPage() {
           <li><b>To provide the service you signed up for</b> (performing our contract with you): your account, profile, requests, bids, messages, awards and reviews.</li>
           <li><b>To send account emails:</b> confirming your email, password resets, team invitations, and notifications about your own work (new quotations, awards, invitations to bid, messages, reviews). You can turn notifications off under Account; account emails are always sent. We don’t send marketing emails.</li>
           <li><b>To keep Printopia safe and fair</b> (our legitimate interests): verification, moderation of reports, preventing abuse and fraud, and security logs.</li>
-          <li><b>To take payments</b> for paid plans, and to keep payment records as the law requires.</li>
+          <li><b>To take payments</b> for orders (paid to sellers through Paystack) and paid plans, and to keep payment records as the law requires.</li>
         </ul>
         <p>We don’t sell personal data, and we don’t use it for advertising.</p>
       </Section>
@@ -65,7 +68,7 @@ export default function PrivacyPage() {
           <li><b>Cloudflare</b>: hosting, security, and storage of logos and photos.</li>
           <li><b>Neon</b>: our database.</li>
           <li><b>Resend</b>: sending emails.</li>
-          <li><b>Paystack</b>: processing plan payments.</li>
+          <li><b>Paystack</b>: processing order and plan payments, and paying sellers (Paystack receives the seller’s bank account details).</li>
         </ul>
         <p><b>Industrial Journal:</b> for tenders that came from Industrial Journal, the bids on them (business name, price, lead time and terms, with the business’s jobs completed and rating) are shared with Industrial Journal so the manufacturer can compare and award there.</p>
         <p>We may also share data when the law requires it, to protect people’s safety, or as part of a sale or reorganization of the business, in which case this policy continues to apply.</p>

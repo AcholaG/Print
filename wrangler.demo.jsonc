@@ -8,7 +8,8 @@
   "main": "custom-worker.ts",
   "compatibility_date": "2026-11-18",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "printopia-demo-media" }],
+  // MEDIA: public images served through /media. FILES: private order files (designs, proofs), served only to the order's two sides.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "printopia-demo-media" }, { "binding": "FILES", "bucket_name": "printopia-demo-files" }],
   // No cron: the demo takes no payments and sends nothing to Industrial Journal, and the database can sleep.
   "triggers": { "crons": [] },
   "vars": {

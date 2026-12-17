@@ -71,3 +71,8 @@ export function notifyVerification(orgId: string, approved: boolean, note: strin
 export function notifyInvited(op: { id: string; title: string; closesOn: string }, ownerName: string, orgIds: string[]) {
   deliver(orgIds, { subject: `Invitation to bid: ${op.title}`, heading: "You're invited to bid", lines: [`${ownerName} invited your business to bid on “${op.title}”.`, `Bids close on ${op.closesOn}. Only invited businesses can see this tender, and your bid is private to ${ownerName}.`], button: { label: "Open the tender", path: `/opportunities/${op.id}` } });
 }
+
+/** Order updates to the other side of an order. No prices other than what this side already agreed to. */
+export function notifyOrder(orgId: string, o: { id: string; number: number; title: string }, what: string, detail?: string) {
+  deliver([orgId], { subject: `Order #${o.number}: ${what}`, heading: what, lines: [`${o.title} (order #${o.number}).`, ...(detail ? [detail] : [])], button: { label: "Open the order", path: `/workspace/orders/${o.id}` } });
+}

@@ -70,11 +70,24 @@ const quotations = [
   { op: "programme", org: "miale-print-studio", currency: "KES", amountMinor: 1_800_000, leadTimeDays: 6, details: "Artwork check, print proof and delivery included." },
 ];
 
-const products = [
-  { org: "soko-paper-and-board", title: "Coated art paper sheets", category: "Paper & substrates", description: "Full sheets and cut sizes in 150 gsm or 250 gsm." },
-  { org: "soko-paper-and-board", title: "Kraft folding carton board", category: "Packaging materials", description: "Ask for sheet sizes, board weight and a folding sample." },
-  { org: "harbour-press-parts", title: "Press maintenance service", category: "Technical services", description: "Inspection, servicing and replacement parts for production presses." },
+// Store products. Prices are fictional demo values in KES cents.
+const products: { org: string; title: string; category: string; description: string; priceMinor?: number; unitLabel?: string; stock?: number; minQty?: number }[] = [
+  { org: "soko-paper-and-board", title: "Coated art paper sheets", category: "Paper & substrates", description: "Full sheets and cut sizes in 150 gsm or 250 gsm.", priceMinor: 1_250_000, unitLabel: "ream", stock: 120, minQty: 2 },
+  { org: "soko-paper-and-board", title: "Kraft folding carton board", category: "Packaging materials", description: "Ask for sheet sizes, board weight and a folding sample.", priceMinor: 450_000, unitLabel: "pack of 100", stock: 60 },
+  { org: "harbour-press-parts", title: "Press maintenance service", category: "Technical services", description: "Inspection, servicing and replacement parts for production presses.", priceMinor: 1_800_000, unitLabel: "visit" },
   { org: "miale-print-studio", title: "Short-run book printing and binding", category: "Other", description: "A5 and A4 books with physical proofing, laminated covers and perfect binding." },
+];
+
+// Printers' priced services on the shared templates (lib/catalog/templates.ts). Fictional demo prices in KES cents.
+const services: { key: string; org: string; template: string; title: string; description: string; pricing: Record<string, unknown>; leadTimeDays: number; designFeeMinor: number | null; sampleFeeMinor: number | null }[] = [
+  { key: "miale-posters", org: "miale-print-studio", template: "posters", title: "Posters and flyers", description: "Digital and offset posters with a free PDF proof.", leadTimeDays: 3, designFeeMinor: 150_000, sampleFeeMinor: 50_000,
+    pricing: { base: 0, options: { "size:a4": 4_000, "size:a3": 8_000, "size:a2": 15_000, "gsm:150": 0, "gsm:200": 500, "gsm:250": 1_000, "gsm:300": 1_500 }, customSqm: 40_000, tiers: [{ minQty: 100, discountBps: 1000 }, { minQty: 500, discountBps: 2000 }], minQty: 10 } },
+  { key: "pearl-banners", org: "pearl-sign-textile", template: "banners", title: "Event banners", description: "Eyelets and hemming included. Backlit for lightboxes.", leadTimeDays: 2, designFeeMinor: 200_000, sampleFeeMinor: null,
+    pricing: { base: 0, options: { "material:normal": 60_000, "material:satin": 90_000, "material:backlit": 120_000 }, customSqm: null, tiers: [], minQty: 1 } },
+  { key: "pearl-tshirts", org: "pearl-sign-textile", template: "tshirts", title: "Branded T-shirts", description: "Cotton T-shirts with screen-printed logo, one colour front.", leadTimeDays: 5, designFeeMinor: 100_000, sampleFeeMinor: 0,
+    pricing: { base: 65_000, options: { "size:s": 0, "size:m": 0, "size:l": 0, "size:xl": 5_000, "size:xxl": 10_000 }, customSqm: null, tiers: [{ minQty: 50, discountBps: 500 }], minQty: 10 } },
+  { key: "kijani-posters", org: "kijani-carton-works", template: "posters", title: "Promotional posters", description: "Quick-turn posters on gloss stock.", leadTimeDays: 2, designFeeMinor: null, sampleFeeMinor: null,
+    pricing: { base: 0, options: { "size:a3": 7_500, "size:a2": 14_000, "gsm:150": 0, "gsm:200": 600 }, customSqm: null, tiers: [], minQty: 20 } },
 ];
 
 const loginOrgs = new Set(orgs.filter((org) => org.login).map((org) => org.slug));
@@ -116,13 +129,20 @@ try {
     if (inserted.some((row) => row.id === opportunityId("programme"))) {
       await tx.insert(schema.reviews).values({ opportunityId: opportunityId("programme"), reviewerOrgId: orgId("amina-sample-author"), revieweeOrgId: orgId("miale-print-studio"), rating: 5, body: "The fold and finish matched the proof. Delivery was on time." });
     }
-    await tx.insert(schema.products).values(products.map(({ org, ...product }) => ({ ...product, id: id(`product:${product.title}`), orgId: orgId(org) }))).onConflictDoNothing();
+    for (const { org, ...product } of products) {
+      const store = { priceMinor: product.priceMinor ?? null, unitLabel: product.unitLabel ?? "piece", stock: product.stock ?? null, minQty: product.minQty ?? 1 };
+      await tx.insert(schema.products).values({ ...product, ...store, id: id(`product:${product.title}`), orgId: orgId(org) })
+        .onConflictDoUpdate({ target: schema.products.id, set: store });
+    }
+    await tx.insert(schema.services).values(services.map(({ key, org, ...svc }) => ({ ...svc, id: id(`service:${key}`), orgId: orgId(org) }))).onConflictDoNothing();
+    // Pearl asks for a 50% deposit; the others take full payment when ordering.
+    await tx.insert(schema.sellerSettings).values({ orgId: orgId("pearl-sign-textile"), depositBps: 5000 }).onConflictDoNothing();
     await tx.insert(schema.shortlists).values({ orgId: orgId("eastland-retail-group"), memberOrgId: orgId("pearl-sign-textile") }).onConflictDoNothing();
     await tx.insert(schema.opportunityInvitations).values({ opportunityId: opportunityId("invited"), orgId: orgId("pearl-sign-textile") }).onConflictDoNothing();
   });
   // Hosted demo: post photos go in the demo Worker's R2 bucket under these keys (see README).
   if (remote) console.log(`Photo keys:\n${posts.filter((p) => p.image).map((p) => `posts/${id(`photo:${p.org}`)}.webp <- public/print/${p.image}.webp`).join("\n")}`);
-  console.log(`Sample data loaded: ${orgs.length} profiles, ${opportunities.length} opportunities, ${posts.length} posts and ${products.length} listings${password ? " with demo sign-ins" : ""}.`);
+  console.log(`Sample data loaded: ${orgs.length} profiles, ${opportunities.length} opportunities, ${services.length} priced services, ${posts.length} posts and ${products.length} listings${password ? " with demo sign-ins" : ""}.`);
 } finally {
   await pool.end();
 }

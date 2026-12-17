@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { checkPendingPayments } from "@/lib/billing/paystack";
+import { checkPendingOrderPayments } from "@/lib/orders/payments";
 import { deliverEvents } from "@/lib/integrations/deliver";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export async function GET(req: Request) {
     try { out[name] = await job(); } catch (e) { out[name] = { error: e instanceof Error ? e.message : String(e) }; console.error(`cron ${name}:`, e); }
   };
   await run("payments", () => checkPendingPayments());
+  await run("orderPayments", () => checkPendingOrderPayments());
   await run("events", () => deliverEvents());
   await run("cleanup", async () => {
     await db.execute(sql`delete from sessions where expires_at < now()`);

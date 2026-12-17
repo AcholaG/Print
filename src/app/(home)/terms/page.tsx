@@ -5,7 +5,7 @@ import { ContactEmail, Entity, LegalPage, Section } from "@/components/legal/Leg
 export const metadata: Metadata = { title: "Terms of use | Printopia", description: "The terms for using Printopia." };
 
 const toc = [
-  { id: "about", label: "About these terms" }, { id: "accounts", label: "Accounts and teams" }, { id: "role", label: "What Printopia does" },
+  { id: "about", label: "About these terms" }, { id: "accounts", label: "Accounts and teams" }, { id: "role", label: "What Printopia does" }, { id: "orders", label: "Orders and payments" },
   { id: "work", label: "Jobs, tenders and bids" }, { id: "content", label: "Your content" }, { id: "rules", label: "Acceptable use" },
   { id: "reviews", label: "Ratings and reviews" }, { id: "verification", label: "Verification" }, { id: "plans", label: "Paid plans" },
   { id: "moderation", label: "Moderation and suspension" }, { id: "liability", label: "Liability" }, { id: "changes", label: "Changes and ending" },
@@ -29,7 +29,18 @@ export default function TermsPage() {
       </Section>
 
       <Section id="role" title="3. What Printopia does, and doesn’t do">
-        <p>Printopia is a meeting place. It helps clients find printing businesses and suppliers, collect and compare quotations and bids, record an award, and rate completed work. <b>Printopia is not a party to any order or contract</b> between users. The specification, price, delivery, quality, payment and any dispute about the work are between the client and the business. We don’t take payments for print jobs and don’t guarantee that any user will perform.</p>
+        <p>Printopia is a marketplace. It helps clients find printing businesses and suppliers, collect and compare quotations and bids, order priced services and products, pay for them online, and rate completed work. <b>Each order or contract is between the buyer and the seller</b>: the seller is responsible for the work or goods, and the buyer for paying and for the artwork they supply. Printopia provides the platform and arranges payment through Paystack, but is not a party to the order and doesn’t guarantee that any user will perform.</p>
+      </Section>
+
+      <Section id="orders" title="3a. Orders and payments">
+        <ul>
+          <li><b>Prices.</b> Sellers set their own prices. The total is calculated by Printopia from the seller’s prices and your choices, and shown before you order.</li>
+          <li><b>Paying.</b> Online payments are processed by Paystack and go directly to the seller’s account; Printopia’s commission is deducted automatically. A seller may ask for full payment when you order, or a deposit with the balance due before collection or dispatch. A payment counts only once Paystack confirms it. Until online payment is switched on, you pay the seller directly and the seller records the payment.</li>
+          <li><b>Your artwork.</b> Only upload designs you own or are allowed to use. Design files are shared only with the seller and Printopia staff.</li>
+          <li><b>Proofs and samples.</b> When an order includes design or a sample, the seller sends a proof or sample to approve before production. Check it carefully: once you approve, the seller prints what you approved.</li>
+          <li><b>Cancelling.</b> You can cancel an order before you pay. After payment, a seller may cancel before production, and any amount paid is refunded through Paystack. Other cancellations and refunds are agreed between buyer and seller, as the law requires.</li>
+          <li><b>For sellers.</b> By setting up payouts you agree to Printopia’s commission shown on your Payouts page (fixed on each order when it’s placed) and to Paystack’s terms; Paystack’s fees are deducted from your settlement. Deliver what you sell at the price shown, and keep buyers’ files and details confidential.</li>
+        </ul>
       </Section>
 
       <Section id="work" title="4. Jobs, tenders and bids">

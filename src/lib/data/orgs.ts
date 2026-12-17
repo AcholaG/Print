@@ -10,12 +10,13 @@ const inCategories = (slugs: string[]) => slugs.length ? sql`${o.categories} && 
 
 /*
  * Reputation, the Fiverr/Upwork way, from our own records only:
- *  - jobs completed: awarded bids whose opportunity the buyer marked completed;
+ *  - jobs completed: awarded bids whose opportunity the buyer marked completed, plus orders the buyer confirmed received;
  *  - rating: average of visible reviews (1-5), the number of ratings, and how many different clients gave them.
  * Correlated subqueries name the outer table explicitly ("organizations"."id").
  */
-export const jobsCompleted = sql<number>`(select count(*)::int from bids b join opportunities op on op.id = b.opportunity_id
-  where b.org_id = "organizations"."id" and b.status = 'awarded' and op.completed_at is not null)`;
+export const jobsCompleted = sql<number>`((select count(*)::int from bids b join opportunities op on op.id = b.opportunity_id
+  where b.org_id = "organizations"."id" and b.status = 'awarded' and op.completed_at is not null)
+  + (select count(*)::int from orders ord where ord.seller_org_id = "organizations"."id" and ord.status = 'completed'))`;
 const ratingAvg = sql<number | null>`(select round(avg(r.rating)::numeric, 1)::float from reviews r where r.reviewee_org_id = "organizations"."id" and r.hidden_at is null)`;
 const ratingCount = sql<number>`(select count(*)::int from reviews r where r.reviewee_org_id = "organizations"."id" and r.hidden_at is null)`;
 const raters = sql<number>`(select count(distinct r.reviewer_org_id)::int from reviews r where r.reviewee_org_id = "organizations"."id" and r.hidden_at is null)`;
@@ -45,8 +46,9 @@ export async function orgBySlug(slug: string) {
 /** Visible reviews of an organization, newest first. */
 export async function reviewsOf(orgId: string, limit = 20) {
   const r = schema.reviews;
-  return db.select({ review: r, reviewer: { name: o.name, slug: o.slug, kind: o.kind }, job: sql<string>`case when ${schema.opportunities.visibility} = 'invited' then 'Private tender' else ${schema.opportunities.title} end` })
-    .from(r).innerJoin(o, eq(o.id, r.reviewerOrgId)).innerJoin(schema.opportunities, eq(schema.opportunities.id, r.opportunityId))
+  // About a job/tender (private tenders masked) or an order (its product title).
+  return db.select({ review: r, reviewer: { name: o.name, slug: o.slug, kind: o.kind }, job: sql<string>`coalesce(case when ${schema.opportunities.visibility} = 'invited' then 'Private tender' else ${schema.opportunities.title} end, ${schema.orders.title})` })
+    .from(r).innerJoin(o, eq(o.id, r.reviewerOrgId)).leftJoin(schema.opportunities, eq(schema.opportunities.id, r.opportunityId)).leftJoin(schema.orders, eq(schema.orders.id, r.orderId))
     .where(and(eq(r.revieweeOrgId, orgId), isNull(r.hiddenAt))).orderBy(desc(r.createdAt)).limit(limit);
 }
 
@@ -57,8 +59,10 @@ export async function reviewsOf(orgId: string, limit = 20) {
  */
 export const TOP_WINDOW_DAYS = 180;
 export async function topPrinters(limit = 5) {
-  const recentJobs = sql<number>`(select count(*)::int from bids b join opportunities op on op.id = b.opportunity_id
-    where b.org_id = "organizations"."id" and b.status = 'awarded' and op.completed_at > now() - make_interval(days => ${TOP_WINDOW_DAYS}))`;
+  const recentJobs = sql<number>`((select count(*)::int from bids b join opportunities op on op.id = b.opportunity_id
+    where b.org_id = "organizations"."id" and b.status = 'awarded' and op.completed_at > now() - make_interval(days => ${TOP_WINDOW_DAYS}))
+    + (select count(*)::int from orders ord where ord.seller_org_id = "organizations"."id" and ord.status = 'completed'
+       and ord.completed_at > now() - make_interval(days => ${TOP_WINDOW_DAYS})))`;
   return db.select({ org: o, recentJobs, ...reputationFields }).from(o).where(and(eq(o.kind, "printer"), active, sql`${recentJobs} > 0`))
     .orderBy(desc(recentJobs), sql`${ratingAvg} desc nulls last`, desc(ratingCount), o.name).limit(limit);
 }

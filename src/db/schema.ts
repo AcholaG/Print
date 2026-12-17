@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, customType, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, customType, date, index, integer, jsonb, pgEnum, pgSequence, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
@@ -182,8 +182,134 @@ export const products = pgTable("products", {
   title: text("title").notNull(),
   category: text("category").notNull(),
   description: text("description").notNull(),
+  // Store fields (suppliers sell on Printopia). A listing without a price is shown but can't be ordered online.
+  priceMinor: bigint("price_minor", { mode: "number" }),
+  currency: text("currency").notNull().default("KES"),
+  unitLabel: text("unit_label").notNull().default("piece"),
+  // null: stock not tracked. Otherwise reduced atomically when an order is paid.
+  stock: integer("stock"),
+  minQty: integer("min_qty").notNull().default(1),
+  photoKey: text("photo_key"),
+  active: boolean("active").notNull().default(true),
   createdAt: created(),
-}, (t) => [index("products_org").on(t.orgId)]);
+}, (t) => [index("products_org").on(t.orgId), check("products_stock", sql`${t.stock} is null or ${t.stock} >= 0`)]);
+
+// A printer's service built on a template (lib/catalog/templates.ts) with its own prices (lib/catalog/pricing.ts).
+export const services = pgTable("services", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  template: text("template").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull().default(""),
+  currency: text("currency").notNull().default("KES"),
+  pricing: jsonb("pricing").notNull(),
+  leadTimeDays: integer("lead_time_days").notNull().default(3),
+  // null: the printer doesn't offer design / samples for this service.
+  designFeeMinor: bigint("design_fee_minor", { mode: "number" }),
+  sampleFeeMinor: bigint("sample_fee_minor", { mode: "number" }),
+  photoKey: text("photo_key"),
+  active: boolean("active").notNull().default(true),
+  createdAt: created(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("services_org").on(t.orgId), index("services_template").on(t.template)]);
+
+// How a seller gets paid: its Paystack subaccount (split payments) and how much it asks up front.
+export const sellerSettings = pgTable("seller_settings", {
+  orgId: uuid("org_id").primaryKey().references(() => organizations.id, { onDelete: "cascade" }),
+  subaccountCode: text("subaccount_code"),
+  bankCode: text("bank_code"),
+  bankName: text("bank_name"),
+  accountLast4: text("account_last4"),
+  accountName: text("account_name"),
+  // Share of the total the buyer pays when ordering, in basis points: 10000 = full payment up front.
+  depositBps: integer("deposit_bps").notNull().default(10000),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check("seller_deposit", sql`${t.depositBps} between 1000 and 10000`)]);
+
+export const orderKind = pgEnum("order_kind", ["print", "supply"]);
+export const orderStatus = pgEnum("order_status", ["awaiting_payment", "in_progress", "awaiting_approval", "in_production", "ready", "dispatched", "completed", "cancelled"]);
+export const designMode = pgEnum("design_mode", ["upload", "request", "none"]);
+export const orderNumberSeq = pgSequence("order_number_seq", { startWith: 1001 });
+
+// An order from a buyer organization to a seller (a printer's service or a supplier's product). Prices are a
+// snapshot computed on the server when the order was placed. Status changes only through lib/orders.
+export const orders = pgTable("orders", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  number: integer("number").notNull().unique().default(sql`nextval('order_number_seq')`),
+  kind: orderKind("kind").notNull(),
+  buyerOrgId: uuid("buyer_org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  buyerUserId: uuid("buyer_user_id").references(() => users.id, { onDelete: "set null" }),
+  sellerOrgId: uuid("seller_org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  serviceId: uuid("service_id").references(() => services.id, { onDelete: "set null" }),
+  productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+  title: text("title").notNull(),
+  spec: jsonb("spec").notNull(),
+  quantity: integer("quantity").notNull(),
+  currency: text("currency").notNull(),
+  subtotalMinor: bigint("subtotal_minor", { mode: "number" }).notNull(),
+  designFeeMinor: bigint("design_fee_minor", { mode: "number" }).notNull().default(0),
+  sampleFeeMinor: bigint("sample_fee_minor", { mode: "number" }).notNull().default(0),
+  totalMinor: bigint("total_minor", { mode: "number" }).notNull(),
+  paidMinor: bigint("paid_minor", { mode: "number" }).notNull().default(0),
+  commissionBps: integer("commission_bps").notNull(),
+  depositBps: integer("deposit_bps").notNull(),
+  designMode: designMode("design_mode").notNull().default("none"),
+  sampleRequested: boolean("sample_requested").notNull().default(false),
+  notes: text("notes").notNull().default(""),
+  delivery: text("delivery").notNull().default("collect"),
+  deliveryAddress: text("delivery_address").notNull().default(""),
+  status: orderStatus("status").notNull().default("awaiting_payment"),
+  createdAt: created(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+}, (t) => [index("orders_buyer").on(t.buyerOrgId), index("orders_seller").on(t.sellerOrgId),
+  check("orders_paid", sql`${t.paidMinor} >= 0 and ${t.paidMinor} <= ${t.totalMinor}`)]);
+
+// What happened on an order, in order: the timeline both sides see. Append-only.
+export const orderEvents = pgTable("order_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orderId: uuid("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+  actorOrgId: uuid("actor_org_id").references(() => organizations.id, { onDelete: "set null" }),
+  actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+  type: text("type").notNull(),
+  note: text("note").notNull().default(""),
+  createdAt: created(),
+}, (t) => [index("order_events_order").on(t.orderId)]);
+
+// Design files from the buyer and proofs/sample photos from the seller. Stored in the private FILES bucket and
+// served only to the two organizations (and staff) through /orders/files/<id>, always as a download.
+export const orderFiles = pgTable("order_files", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orderId: uuid("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  purpose: text("purpose").notNull(),
+  filename: text("filename").notNull(),
+  mimeType: text("mime_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  storageKey: text("storage_key").notNull().unique(),
+  createdAt: created(),
+}, (t) => [index("order_files_order").on(t.orderId)]);
+
+export const orderPaymentStatus = pgEnum("order_payment_status", ["pending", "success", "failed", "abandoned", "mismatch"]);
+// Each payment towards an order: online through Paystack (split to the seller's subaccount, Printopia's commission
+// deducted), or recorded by the seller as paid directly while online payment isn't switched on.
+export const orderPayments = pgTable("order_payments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orderId: uuid("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+  purpose: text("purpose").notNull(),
+  method: text("method").notNull(),
+  reference: text("reference").notNull().unique(),
+  amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+  commissionMinor: bigint("commission_minor", { mode: "number" }).notNull().default(0),
+  currency: text("currency").notNull(),
+  email: text("email"),
+  status: orderPaymentStatus("status").notNull().default("pending"),
+  providerId: text("provider_id"),
+  channel: text("channel"),
+  createdAt: created(),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  checkedAt: timestamp("checked_at", { withTimezone: true }),
+}, (t) => [index("order_payments_order").on(t.orderId)]);
 
 export const messages = pgTable("messages", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -205,7 +331,9 @@ export const savedItems = pgTable("saved_items", {
 // One review per completed job, by the buyer, of the business that did the work.
 export const reviews = pgTable("reviews", {
   id: uuid("id").primaryKey().defaultRandom(),
-  opportunityId: uuid("opportunity_id").notNull().unique().references(() => opportunities.id, { onDelete: "cascade" }),
+  // A review is about one completed opportunity (job or tender) or one completed order.
+  opportunityId: uuid("opportunity_id").unique().references(() => opportunities.id, { onDelete: "cascade" }),
+  orderId: uuid("order_id").unique().references(() => orders.id, { onDelete: "cascade" }),
   reviewerOrgId: uuid("reviewer_org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   revieweeOrgId: uuid("reviewee_org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   reviewerUserId: uuid("reviewer_user_id").references(() => users.id, { onDelete: "set null" }),
@@ -213,7 +341,8 @@ export const reviews = pgTable("reviews", {
   body: text("body").notNull().default(""),
   hiddenAt: timestamp("hidden_at", { withTimezone: true }),
   createdAt: created(),
-}, (t) => [index("reviews_reviewee").on(t.revieweeOrgId), check("reviews_rating", sql`${t.rating} between 1 and 5`)]);
+}, (t) => [index("reviews_reviewee").on(t.revieweeOrgId), check("reviews_rating", sql`${t.rating} between 1 and 5`),
+  check("reviews_subject", sql`num_nonnulls(${t.opportunityId}, ${t.orderId}) = 1`)]);
 
 export const emailTokens = pgTable("email_tokens", {
   tokenHash: text("token_hash").primaryKey(),

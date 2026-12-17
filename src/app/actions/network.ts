@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { canBid, canPost, canPublish, currencies, hasListings, OPPORTUNITY, productCategories, regions, type OpportunityKind } from "@/lib/accounts";
-import { emailOk, getSession, requireSession, type Session } from "@/lib/auth";
+import { canBid, canPost, canPublish, currencies, OPPORTUNITY, regions, type OpportunityKind } from "@/lib/accounts";
+import { getSession, requireSession } from "@/lib/auth";
+import { gateWrite } from "@/lib/gate";
 import { onBidSubmitted } from "@/lib/integrations/events";
 import { awardOpportunity, completeAwarded, setOpportunityState } from "@/lib/workflow";
 import { notifyInvited, notifyMessage, notifyNewBid, notifyReview } from "@/lib/notify";
@@ -19,12 +20,6 @@ import { fieldErrors, toMinor, values, type FormState } from "@/lib/forms";
 
 const uuid = z.string().uuid();
 
-/** Writing to the network needs a confirmed email and an organization that isn't suspended. */
-function gateWrite(s: Session) {
-  if (s.org.suspendedAt) return "This account is suspended. Contact support if you think this is a mistake.";
-  if (!emailOk(s)) return "Confirm your email address first: open Account in your workspace to resend the link.";
-  return null;
-}
 const back = (form: FormData, fallback: string) => {
   const to = String(form.get("back") ?? "");
   return to.startsWith("/") && !to.startsWith("//") ? to : fallback;
@@ -272,20 +267,7 @@ export async function submitReview(_: FormState, form: FormData): Promise<FormSt
   redirect(`/workspace/requests/${id.data}?reviewed=1`);
 }
 
-// ---- Products and messages -----------------------------------------------------------------------------------------
-const productSchema = z.object({ title: z.string().trim().min(2, "Enter a name.").max(120), category: z.enum(productCategories as [string, ...string[]]), description: z.string().trim().min(5, "Describe it.").max(1500) });
-
-export async function createProduct(_: FormState, form: FormData): Promise<FormState> {
-  const s = await requireSession();
-  if (!hasListings(s.org.kind)) return { error: "Only printing businesses and suppliers list products and services." };
-  const v = values(form, ["title", "category", "description"]);
-  const p = productSchema.safeParse(v);
-  if (!p.success) return { errors: fieldErrors(p.error), values: v };
-  await db.insert(schema.products).values({ orgId: s.org.id, ...p.data });
-  revalidatePath("/suppliers");
-  redirect("/workspace/listings");
-}
-
+// ---- Messages ----------------------------------------------------------------------------------------------------
 export async function sendMessage(_: FormState, form: FormData): Promise<FormState> {
   const s = await requireSession();
   const blocked = gateWrite(s);

@@ -11,6 +11,7 @@ npm-debug.log*
 
 # Local image uploads (development)
 .uploads/
+.uploads-private/
 # Cloudflare build output
 .open-next/
 .wrangler/

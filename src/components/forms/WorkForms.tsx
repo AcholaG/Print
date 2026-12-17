@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { Fragment, useActionState, useState } from "react";
-import { createOpportunity, createPost, createProduct, sendMessage, submitBid, submitReview, updateLogo, updateProfile } from "@/app/actions/network";
-import { currencies, OPPORTUNITY, POST_KINDS, productCategories, regions, type OpportunityKind } from "@/lib/accounts";
+import { createOpportunity, createPost, sendMessage, submitBid, submitReview, updateLogo, updateProfile } from "@/app/actions/network";
+import { currencies, OPPORTUNITY, POST_KINDS, regions, type OpportunityKind } from "@/lib/accounts";
 import { Field, FormError, Submit } from "./Form";
 
 type Org = { name: string; location: string; description: string; services: string[]; categories: string[]; website: string | null; phone: string | null };
@@ -111,20 +111,6 @@ export function BidForm({ opportunityId, currency, label, existing }: { opportun
       </div>
       <Field label="Specifications and terms" error={e.details}><textarea name="details" rows={4} required defaultValue={v?.details ?? existing?.details} /></Field>
       <Submit>{existing ? "Update" : "Send"} {label}</Submit>
-    </form>
-  );
-}
-
-export function ProductForm() {
-  const [state, action] = useActionState(createProduct, undefined);
-  const e = state?.errors ?? {};
-  return (
-    <form action={action} className="form ws-panel">
-      <FormError error={state?.error} />
-      <Field label="Product or service name" error={e.title}><input name="title" required maxLength={120} defaultValue={state?.values?.title} /></Field>
-      <Field label="Category" error={e.category}><select name="category" defaultValue={state?.values?.category}>{productCategories.map((c) => <option key={c}>{c}</option>)}</select></Field>
-      <Field label="Description" error={e.description}><textarea name="description" rows={4} maxLength={1500} required defaultValue={state?.values?.description} /></Field>
-      <Submit>Save listing</Submit>
     </form>
   );
 }

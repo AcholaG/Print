@@ -18,9 +18,9 @@ export function sniffImage(b: Uint8Array): ImageExt | null {
   return null;
 }
 
-export type Folder = "logos" | "posts";
+export type Folder = "logos" | "posts" | "catalog";
 /** Keys look like logos/<uuid>.png: random, so they can be cached forever and can't be guessed. */
-export const KEY_PATTERN = /^(logos|posts)\/[0-9a-f-]{36}\.(jpg|png|webp)$/;
+export const KEY_PATTERN = /^(logos|posts|catalog)\/[0-9a-f-]{36}\.(jpg|png|webp)$/;
 
 export class ImageError extends Error {}
 

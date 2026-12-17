@@ -1,4 +1,5 @@
 "use server";
+import { COMMISSION_KEY } from "@/lib/orders/orders";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq, sql } from "drizzle-orm";
@@ -47,5 +48,16 @@ export async function grantPlan(form: FormData) {
     z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(until);
     await db.update(schema.organizations).set({ plan, planUntil: until, updatedAt: sql`now()` }).where(eq(schema.organizations.id, orgId));
   }
+  revalidatePath("/admin/plans");
+}
+
+/** Printopia's commission on orders, in percent (0–30, up to two decimals). Applies to orders placed afterwards. */
+export async function saveCommission(form: FormData) {
+  const s = await requireAdmin();
+  const pct = Number(String(form.get("commission") ?? "").trim());
+  if (!Number.isFinite(pct) || pct < 0 || pct > 30) return;
+  const value = Math.round(pct * 100);
+  await db.insert(schema.settings).values({ key: COMMISSION_KEY, value, updatedBy: s.user.id })
+    .onConflictDoUpdate({ target: schema.settings.key, set: { value, updatedBy: s.user.id, updatedAt: new Date() } });
   revalidatePath("/admin/plans");
 }

@@ -1,3 +1,4 @@
+import { jobsCompleted } from "@/lib/data/orgs";
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
@@ -109,7 +110,7 @@ export async function tenderView(tenderRef: string) {
     id: schema.bids.id, status: schema.bids.status, amount_minor: schema.bids.amountMinor, currency: schema.bids.currency,
     lead_time_days: schema.bids.leadTimeDays, details: schema.bids.details, submitted_at: schema.bids.createdAt, updated_at: schema.bids.updatedAt,
     bidder: { name: o.name, slug: o.slug, location: o.location, verified_at: o.verifiedAt },
-    jobs_completed: sql<number>`(select count(*)::int from bids b2 join opportunities op2 on op2.id = b2.opportunity_id where b2.org_id = "organizations"."id" and b2.status = 'awarded' and op2.completed_at is not null)`,
+    jobs_completed: jobsCompleted,
     rating: sql<number | null>`(select round(avg(r.rating)::numeric, 1)::float from reviews r where r.reviewee_org_id = "organizations"."id" and r.hidden_at is null)`,
     ratings: sql<number>`(select count(*)::int from reviews r where r.reviewee_org_id = "organizations"."id" and r.hidden_at is null)`,
   }).from(schema.bids).innerJoin(o, eq(o.id, schema.bids.orgId))

@@ -20,7 +20,7 @@ const API = () => (process.env.PAYSTACK_API_BASE || "https://api.paystack.co").r
 
 export class BillingError extends Error {}
 
-async function paystack<T>(path: string, init?: { method?: string; body?: unknown }) {
+export async function paystack<T>(path: string, init?: { method?: string; body?: unknown }) {
   const res = await fetch(`${API()}${path}`, {
     method: init?.method ?? "GET",
     headers: { authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY?.trim()}`, "content-type": "application/json" },
