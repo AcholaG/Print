@@ -84,6 +84,8 @@ export function OpportunityCard({ row: { op, owner }, viewer, saved, back }: { r
 type OrgRow = { org: { id: string; slug: string; name: string; kind: OrgKind; location: string; description: string; services: string[]; categories: string[]; verifiedAt: Date | null; logoKey: string | null } } & Rep;
 
 export function CompanyCard({ row: { org, ...rep }, featured }: { row: OrgRow; featured?: boolean }) {
+  const label = org.kind === "supplier" ? "View Store" : org.kind === "printer" ? "View Portfolio" : "View Profile";
+  const href = `/companies/${org.slug}${org.kind === "supplier" ? "#store" : ""}`;
   return (
     <article className="card company">
       <div className="cover"><Layers size={54} /></div>
@@ -95,7 +97,7 @@ export function CompanyCard({ row: { org, ...rep }, featured }: { row: OrgRow; f
         <div className="chips">{[...categoryLabels(org.categories), ...org.services].slice(0, 4).map((s) => <span className="tag" key={s}>{s}</span>)}</div>
         <Reputation {...rep} />
         <div className="actions">
-          <Link className="primary" href={`/companies/${org.slug}`}>View profile</Link>
+          <Link className="primary" href={href}>{label}</Link>
         </div>
       </div>
     </article>

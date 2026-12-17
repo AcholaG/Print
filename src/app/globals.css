@@ -89,3 +89,7 @@ fieldset.field{border:0;padding:0;margin:0}fieldset.field legend{padding:0;margi
 @media(min-width:1081px){.toplinks-group div{position:absolute;top:100%;left:0;min-width:100%}}
 @media(max-width:1080px){.topbar.with-links .toplinks{flex-wrap:wrap;align-items:flex-start;overflow:visible}.toplinks-group div{margin-top:3px}}
 @media(max-width:430px){.topbar.with-links{padding-inline:12px;column-gap:8px}.topbar.with-links .brand{font-size:22px}.topbar.with-links .header-end{gap:6px}.topbar.with-links .header-end .primary{padding-inline:8px}.toplinks a,.toplinks-group summary{padding-inline:7px;font-size:13px}}
+
+.profile-button{display:inline-flex;align-items:center;gap:7px;color:var(--brand-dark);font-size:13px;font-weight:700;white-space:nowrap}
+.profile-button:hover{color:var(--brand);text-decoration:underline}
+.company-listings{display:grid;gap:10px;scroll-margin-top:85px}

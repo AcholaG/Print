@@ -10,7 +10,7 @@ export default async function HomeLayout({ children }: { children: ReactNode }) 
   const s = await getSession();
   return (
     <>
-      <Suspense fallback={<header className="topbar" />}><Topbar account={s ? { name: s.org.name } : null} search={false} links={MAIN_LINKS} action={{ href: "/request-quote", label: "Request a Quote" }} /></Suspense>
+      <Suspense fallback={<header className="topbar" />}><Topbar account={s ? { name: s.org.name, slug: s.org.slug, kind: s.org.kind } : null} search={false} links={MAIN_LINKS} /></Suspense>
       <main className="home">{children}</main>
       <SiteFooter />
     </>

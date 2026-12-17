@@ -3,7 +3,7 @@ import { LogoMark } from "@/components/Logo";
 
 const columns = [
   { title: "For buyers", links: [["Procurement on Printopia", "/procurement"], ["Request a quotation", "/workspace/requests/new?kind=job"], ["Publish a tender", "/workspace/requests/new?kind=tender"], ["Find printing companies", "/companies?tab=printer"]] },
-  { title: "For printers", links: [["Print jobs", "/jobs"], ["Tenders", "/tenders"], ["Trade printing", "/trade"]] },
+  { title: "For printers", links: [["Print jobs", "/jobs"], ["Corporate Jobs", "/tenders"], ["Trade printing", "/trade"]] },
   { title: "For suppliers", links: [["Supply requests", "/suppliers?tab=requests"], ["Supplier marketplace", "/suppliers"], ["List your business", "/sign-up?type=supplier"]] },
   { title: "Printopia", links: [["About", "/about"], ["Company directory", "/companies"], ["Industry feed", "/feed"], ["Join Printopia", "/sign-up"]] },
 ] as const;

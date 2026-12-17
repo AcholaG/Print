@@ -21,7 +21,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const s = await requireAdmin();
   return (
     <>
-      <Suspense fallback={<header className="topbar" />}><Topbar account={{ name: s.org.name }} search={false} /></Suspense>
+      <Suspense fallback={<header className="topbar" />}><Topbar account={{ name: s.org.name, slug: s.org.slug, kind: s.org.kind }} search={false} /></Suspense>
       <div className="ws-shell">
         <aside className="ws-side" aria-label="Printopia admin">
           <div className="ws-nav-brand"><LogoMark size={34} /><span><b>Printopia admin</b><small>{s.user.name}</small></span></div>

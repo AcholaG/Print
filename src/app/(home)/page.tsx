@@ -100,7 +100,7 @@ export default async function DiscoverPage() {
                 <p className="clamp">{org.description || "No description yet."}</p>
                 <div className="chips">{[...new Set([...categoryLabels(org.categories), ...org.services])].slice(0, 3).map((x) => <span className="tag" key={x}>{x}</span>)}</div>
                 <Reputation {...rep} compact />
-                <Link className="secondary" href={`/companies/${org.slug}`}>View company</Link>
+                <Link className="secondary" href={`/companies/${org.slug}`}>View Portfolio</Link>
               </article>
             ))}</div>
           </section>
@@ -110,7 +110,7 @@ export default async function DiscoverPage() {
           <section>
             <Head title="Open print opportunities" sub="Browse jobs and tenders. Quotes and bids stay private." />
             <div className="home-two">
-              {tenders.length ? <OpportunityPanel title="Latest tenders" href="/tenders" total={counts.tender} rows={tenders} /> : null}
+              {tenders.length ? <OpportunityPanel title="Latest corporate jobs" href="/tenders" total={counts.tender} rows={tenders} /> : null}
               {jobs.length ? <OpportunityPanel title="Latest print jobs" href="/jobs" total={counts.print_job} rows={jobs} /> : null}
             </div>
           </section>

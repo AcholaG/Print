@@ -79,11 +79,14 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
         </div>
       </article>
       {open.length ? <><h2 className="section-heading">Open opportunities</h2>{open.map((r) => <OpportunityCard key={r.op.id} row={r} viewer={viewer} saved={saved.has(r.op.id)} back={back} />)}</> : null}
-      {products.length ? (
-        <>
-          <h2 className="section-heading">Products and services</h2>
-          <div className="company-grid">{products.map(({ product: p }) => <article className="card product" key={p.id}><span className="tag">{p.category}</span><h3>{p.title}</h3><p>{p.description}</p></article>)}</div>
-        </>
+      {products.length || org.kind === "supplier" ? (
+        <section id={org.kind === "supplier" ? "store" : undefined} className="company-listings">
+          <div className="split section-heading">
+            <h2>{org.kind === "supplier" ? "Store" : "Products and services"}</h2>
+            {org.kind === "supplier" && viewer?.orgId === org.id ? <Link className="secondary" href="/workspace/listings">Manage Store</Link> : null}
+          </div>
+          {products.length ? <div className="company-grid">{products.map(({ product: p }) => <article className="card product" key={p.id}><span className="tag">{p.category}</span><h3>{p.title}</h3><p>{p.description}</p></article>)}</div> : <Empty>No listings yet.</Empty>}
+        </section>
       ) : null}
       {reviews.length ? (
         <>
@@ -97,7 +100,7 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
           ))}</section>
         </>
       ) : null}
-      {org.kind !== "individual" ? <><h2 className="section-heading">Posts</h2>{posts.length ? posts.map((p) => <PostCard key={p.post.id} p={p} viewer={viewer} saved={saved.has(p.post.id)} back={back} />) : <Empty>No posts yet.</Empty>}</> : null}
+      {org.kind !== "individual" ? <><h2 className="section-heading">{org.kind === "printer" ? "Portfolio and updates" : "Posts"}</h2>{posts.length ? posts.map((p) => <PostCard key={p.post.id} p={p} viewer={viewer} saved={saved.has(p.post.id)} back={back} />) : <Empty>No posts yet.</Empty>}</> : null}
     </>
   );
 }

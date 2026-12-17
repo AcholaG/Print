@@ -11,7 +11,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   const s = await requireSession();
   return (
     <>
-      <Suspense fallback={<header className="topbar" />}><Topbar account={{ name: s.org.name }} search={false} /></Suspense>
+      <Suspense fallback={<header className="topbar" />}><Topbar account={{ name: s.org.name, slug: s.org.slug, kind: s.org.kind }} search={false} /></Suspense>
       <div className="ws-shell">
         <WorkspaceNav s={s} />
         <main className="ws-main">{children}</main>

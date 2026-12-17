@@ -15,7 +15,7 @@ const nav: NavItem[] = [
   { href: "/feed", label: "Industry feed", icon: "home" },
   { href: "/companies", label: "Company directory", icon: "users" },
   { href: "/jobs", label: "Print jobs", icon: "jobs" },
-  { href: "/tenders", label: "Tenders", icon: "tenders" },
+  { href: "/tenders", label: "Corporate Jobs", icon: "tenders" },
   { href: "/suppliers", label: "Supplier marketplace", icon: "package" },
   { href: "/trade", label: "Trade printing", icon: "trade" },
 ];
@@ -30,7 +30,7 @@ export async function Shell({ children }: { children: ReactNode }) {
   return (
     <>
       <input type="checkbox" id="nav-toggle" className="nav-check" />
-      <Suspense fallback={<header className="topbar" />}><Topbar account={s ? { name: s.org.name } : null} menu /></Suspense>
+      <Suspense fallback={<header className="topbar" />}><Topbar account={s ? { name: s.org.name, slug: s.org.slug, kind: s.org.kind } : null} menu /></Suspense>
       <div className="shell">
         <aside className="sidebar">
           {s ? (
