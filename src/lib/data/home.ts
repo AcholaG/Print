@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import type { OpportunityKind, OrgKind } from "@/lib/accounts";
+import { bidKindsFor, type OpportunityKind, type OrgKind } from "@/lib/accounts";
 import { today } from "@/lib/format";
 import { reputationFields } from "./orgs";
 
@@ -55,18 +55,19 @@ export async function activityFor(orgId: string, kind: OrgKind): Promise<{ one: 
       { one: "completed job to rate", many: "completed jobs to rate", value: r.to_rate, href: "/workspace/requests" },
     ];
   }
-  const kinds: OpportunityKind[] = kind === "supplier" ? ["supply_request"] : kind === "printer" ? ["print_job", "tender", "trade_printing"] : [];
+  const kinds = bidKindsFor(kind);
   if (!kinds.length) return [];
   const [r] = (await db.execute(sql`select
     (select count(*)::int from opportunities p join organizations w on w.id = p.org_id
       where p.kind in (${sql.join(kinds.map((k) => sql`${k}`), sql`, `)}) and p.status = 'open' and p.closes_on >= ${today()}
+        and (p.kind <> 'tender' or p.tender_audience = ${kind})
         and p.hidden_at is null and w.suspended_at is null and p.org_id <> ${orgId}
         and (p.visibility = 'public' or exists (select 1 from opportunity_invitations i where i.opportunity_id = p.id and i.org_id = ${orgId}))
         and not exists (select 1 from bids b where b.opportunity_id = p.id and b.org_id = ${orgId})) as new_ops,
     (select count(*)::int from bids where org_id = ${orgId} and status = 'submitted') as in_play`)).rows as { new_ops: number; in_play: number }[];
   return [
     kind === "supplier"
-      ? { one: "supply request you could quote", many: "supply requests you could quote", value: r.new_ops, href: "/suppliers?tab=requests" }
+      ? { one: "supply opportunity", many: "supply opportunities", value: r.new_ops, href: "/workspace" }
       : { one: "job or tender you could bid on", many: "jobs and tenders you could bid on", value: r.new_ops, href: "/jobs" },
     { one: "bid awaiting a decision", many: "bids awaiting a decision", value: r.in_play, href: "/workspace/quotes" },
   ];

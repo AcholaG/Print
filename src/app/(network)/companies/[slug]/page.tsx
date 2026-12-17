@@ -10,6 +10,7 @@ import type { Metadata } from "next";
 import { Building2, Globe, MapPin, MessageSquare, Phone } from "lucide-react";
 import { Avatar, Empty, Notice, Reputation } from "@/components/ui";
 import { ReportButton } from "@/components/network/Buttons";
+import { ProductCard } from "@/components/network/ProductCard";
 import { OpportunityCard, PostCard } from "@/components/network/Cards";
 import { ACCOUNT } from "@/lib/accounts";
 import { listPosts } from "@/lib/data/feed";
@@ -85,7 +86,7 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
             <h2>{org.kind === "supplier" ? "Store" : "Products and services"}</h2>
             {org.kind === "supplier" && viewer?.orgId === org.id ? <Link className="secondary" href="/workspace/listings">Manage Store</Link> : null}
           </div>
-          {products.length ? <div className="company-grid">{products.map(({ product: p }) => <article className="card product" key={p.id}><span className="tag">{p.category}</span><h3>{p.title}</h3><p>{p.description}</p></article>)}</div> : <Empty>No listings yet.</Empty>}
+          {products.length ? <div className="company-grid">{products.map(({ product: p }) => <ProductCard key={p.id} product={p} action={viewer && viewer.orgId !== org.id && org.kind === "supplier" ? <Link className="secondary" href={`/messages?to=${org.id}`}>Enquire about this listing</Link> : null} />)}</div> : <Empty>No listings yet.</Empty>}
         </section>
       ) : null}
       {reviews.length ? (

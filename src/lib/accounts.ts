@@ -1,10 +1,11 @@
 // What each account type is and may do. The server actions enforce these; the pages only reflect them.
 export type OrgKind = "printer" | "supplier" | "corporate" | "individual";
+export type TenderAudience = "printer" | "supplier";
 export type OpportunityKind = "print_job" | "tender" | "trade_printing" | "supply_request";
 
 export const ACCOUNT: Record<OrgKind, { label: string; plural: string; short: string; portal: string; blurb: string }> = {
   printer: { label: "Printing business", plural: "Printing businesses", short: "Printer", portal: "Business workspace", blurb: "Show your work, quote for print jobs and tenders, subcontract, and source supplies." },
-  supplier: { label: "Supplier", plural: "Suppliers", short: "Supplier", portal: "Supplier workspace", blurb: "List paper, inks, machinery and services, and quote for printers’ supply requests." },
+  supplier: { label: "Supplier", plural: "Suppliers", short: "Supplier", portal: "Supplier workspace", blurb: "List paper, inks, machinery and services, and bid on supply requests and tenders." },
   corporate: { label: "Corporate client", plural: "Corporate clients", short: "Corporate", portal: "Procurement workspace", blurb: "Companies and institutions: post tenders and print jobs, compare bids and award." },
   individual: { label: "Individual client", plural: "Individual clients", short: "Client", portal: "My print jobs", blurb: "Post a print job, get quotations from printers, then rate the printer when the job is done." },
 };
@@ -26,8 +27,14 @@ export const CAN_POST: Record<OrgKind, OpportunityKind[]> = {
   supplier: [],
 };
 export const canPost = (org: OrgKind, kind: OpportunityKind) => CAN_POST[org].includes(kind);
-/** Who may quote: printers on jobs, tenders and trade printing; suppliers on supply requests. */
-export const canBid = (org: OrgKind, kind: OpportunityKind) => OPPORTUNITY[kind].bidders === org;
+export const eligibleBidder = (kind: OpportunityKind, tenderAudience: TenderAudience = "printer") =>
+  kind === "tender" ? tenderAudience : OPPORTUNITY[kind].bidders;
+
+export const canBid = (org: OrgKind, kind: OpportunityKind, tenderAudience?: TenderAudience) =>
+  eligibleBidder(kind, tenderAudience) === org;
+
+export const bidKindsFor = (org: OrgKind) => opportunityKinds.filter((kind) =>
+  canBid(org, kind, org === "supplier" ? "supplier" : "printer"));
 /** Feed posts are for businesses; individual clients like and comment. */
 export const canPublish = (org: OrgKind) => org !== "individual";
 export const hasListings = (org: OrgKind) => org === "printer" || org === "supplier";

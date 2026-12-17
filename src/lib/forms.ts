@@ -15,3 +15,12 @@ export function toMinor(v: string) {
   const n = Number(v.replace(/[, ]/g, ""));
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
 }
+
+/** Currency input for catalogue prices and bids, with at most two decimal places and safe integer cents. */
+export function priceMinor(value: string): number | null {
+  const input = value.trim().replace(/,/g, "");
+  if (!/^\d+(?:\.\d{1,2})?$/.test(input)) return null;
+  const [whole, fraction = ""] = input.split(".");
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  return Number.isSafeInteger(cents) ? cents : null;
+}

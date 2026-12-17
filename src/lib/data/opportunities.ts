@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, gte, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import type { OpportunityKind } from "@/lib/accounts";
+import { bidKindsFor, type OpportunityKind, type OrgKind, type TenderAudience } from "@/lib/accounts";
 import { today } from "@/lib/format";
 
 const op = schema.opportunities;
@@ -14,10 +14,11 @@ const invitedSql = (orgId: string) => sql<boolean>`exists (select 1 from opportu
 const bidCount = sql<number>`(select count(*)::int from bids b where b.opportunity_id = "opportunities"."id" and b.status <> 'withdrawn')`;
 
 /** Open opportunities whose closing date has not passed. */
-export async function listOpen({ kinds, q, region, limit = 50 }: { kinds?: OpportunityKind[]; q?: string; region?: string; limit?: number }) {
+export async function listOpen({ kinds, q, region, tenderAudience, limit = 50 }: { kinds?: OpportunityKind[]; tenderAudience?: TenderAudience; q?: string; region?: string; limit?: number }) {
   const where = and(
     eq(op.status, "open"), gte(op.closesOn, today()), visible, eq(op.visibility, "public"),
     kinds ? inArray(op.kind, kinds) : undefined,
+    tenderAudience ? eq(op.tenderAudience, tenderAudience) : undefined,
     region ? eq(op.location, region) : undefined,
     q ? or(ilike(op.title, `%${q}%`), ilike(op.specifications, `%${q}%`), ilike(org.name, `%${q}%`)) : undefined,
   );
@@ -58,11 +59,13 @@ export async function bidsBy(orgId: string) {
 }
 
 /** Open opportunities this organization could bid on and has not yet: public ones, and invite-only ones it was invited to. Invitations first. */
-export async function matchedFor(orgId: string, kinds: OpportunityKind[], limit = 5) {
+export async function matchedFor(orgId: string, kind: OrgKind, limit = 5) {
+  const kinds = bidKindsFor(kind);
   if (!kinds.length) return [];
   const invited = invitedSql(orgId);
   return db.select({ op, owner: { name: org.name, slug: org.slug }, invited }).from(op).innerJoin(org, eq(org.id, op.orgId))
     .where(and(eq(op.status, "open"), gte(op.closesOn, today()), visible, inArray(op.kind, kinds), sql`${op.orgId} <> ${orgId}`,
+      or(sql`${op.kind} <> 'tender'`, eq(op.tenderAudience, kind === "supplier" ? "supplier" : "printer")),
       or(eq(op.visibility, "public"), invited),
       sql`not exists (select 1 from bids b where b.opportunity_id = "opportunities"."id" and b.org_id = ${orgId})`))
     .orderBy(desc(invited), op.closesOn).limit(limit);

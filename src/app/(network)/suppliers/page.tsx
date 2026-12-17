@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Package, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Empty, PageIntro } from "@/components/ui";
+import { ProductCard } from "@/components/network/ProductCard";
 import { OpportunityCard } from "@/components/network/Cards";
 import { Filters } from "@/components/network/Filters";
 import { canPost, hasListings } from "@/lib/accounts";
@@ -31,14 +32,9 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Se
           <h2 className="section-heading">Products and services</h2>
           <div className="company-grid">
             {products.length ? products.map(({ product: p, supplier }) => (
-              <article className="card product" key={p.id}>
-                <div className="product-icon"><Package size={34} /></div>
-                <span className="tag">{p.category}</span>
-                <h3>{p.title}</h3>
-                <p className="muted"><Link href={`/companies/${supplier.slug}`}>{supplier.name}</Link> · {supplier.location}</p>
-                <p>{p.description}</p>
-                {viewer && viewer.orgId !== p.orgId ? <Link className="primary" href={`/messages?to=${p.orgId}`}>Request pricing</Link> : null}
-              </article>
+              <ProductCard key={p.id} product={p}
+                supplier={<><Link href={`/companies/${supplier.slug}`}>{supplier.name}</Link> · {supplier.location}</>}
+                action={viewer && viewer.orgId !== p.orgId ? <Link className="primary" href={`/messages?to=${p.orgId}`}>{p.offer?.tiers.length ? "Enquire about this listing" : "Request pricing"}</Link> : null} />
             )) : <Empty>No matching products.</Empty>}
           </div>
         </>

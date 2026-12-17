@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, ilike, or } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "@/db";
 
@@ -8,7 +8,7 @@ const org = schema.organizations;
 export async function listProducts({ q, region, orgId }: { q?: string; region?: string; orgId?: string }) {
   return db.select({ product: schema.products, supplier: { name: org.name, slug: org.slug, location: org.location } })
     .from(schema.products).innerJoin(org, eq(org.id, schema.products.orgId))
-    .where(and(orgId ? eq(schema.products.orgId, orgId) : undefined, region ? eq(org.location, region) : undefined,
+    .where(and(orgId ? eq(schema.products.orgId, orgId) : isNull(org.suspendedAt), region ? eq(org.location, region) : undefined,
       q ? or(ilike(schema.products.title, `%${q}%`), ilike(schema.products.description, `%${q}%`), ilike(org.name, `%${q}%`)) : undefined))
     .orderBy(desc(schema.products.createdAt)).limit(60);
 }

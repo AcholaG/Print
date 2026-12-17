@@ -93,3 +93,6 @@ fieldset.field{border:0;padding:0;margin:0}fieldset.field legend{padding:0;margi
 .profile-button{display:inline-flex;align-items:center;gap:7px;color:var(--brand-dark);font-size:13px;font-weight:700;white-space:nowrap}
 .profile-button:hover{color:var(--brand);text-decoration:underline}
 .company-listings{display:grid;gap:10px;scroll-margin-top:85px}
+
+.product-photo{width:100%;height:auto;aspect-ratio:8/5;object-fit:cover;border-radius:10px}
+.product .op-table td:nth-child(2),.product .op-table th:nth-child(2){display:table-cell}

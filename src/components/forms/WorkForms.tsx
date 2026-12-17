@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { Fragment, useActionState, useState } from "react";
-import { createOpportunity, createPost, createProduct, sendMessage, submitBid, submitReview, updateLogo, updateProfile } from "@/app/actions/network";
-import { currencies, OPPORTUNITY, POST_KINDS, productCategories, regions, type OpportunityKind } from "@/lib/accounts";
+import { createOpportunity, createPost, sendMessage, submitBid, submitReview, updateLogo, updateProfile } from "@/app/actions/network";
+import { currencies, OPPORTUNITY, POST_KINDS, regions, type OpportunityKind } from "@/lib/accounts";
 import { Field, FormError, Submit } from "./Form";
 
 type Org = { name: string; location: string; description: string; services: string[]; categories: string[]; website: string | null; phone: string | null };
@@ -51,13 +51,15 @@ export function PostForm({ kind, maxPhotos }: { kind: string; maxPhotos: number 
   );
 }
 
-type Shortlisted = { id: string; name: string; location: string; verified: boolean };
+type Shortlisted = { kind: string; id: string; name: string; location: string; verified: boolean };
 
 export function OpportunityForm({ kinds, kind, location, shortlist }: { kinds: OpportunityKind[]; kind: OpportunityKind; location: string; shortlist?: Shortlisted[] }) {
   const [state, action] = useActionState(createOpportunity, undefined);
   const v = state?.values;
   const e = state?.errors ?? {};
   const [current, setCurrent] = useState<string>(v?.kind ?? kind);
+  const [audience, setAudience] = useState(v?.tenderAudience || "printer");
+  const eligible = shortlist?.filter((company) => company.kind === audience) ?? [];
   const [who, setWho] = useState<string>(v?.visibility ?? "public");
   return (
     <form action={action} className="form ws-panel">
@@ -66,15 +68,16 @@ export function OpportunityForm({ kinds, kind, location, shortlist }: { kinds: O
       {shortlist && current === "tender" ? (
         <fieldset className="who-bids">
           <legend>Who can bid</legend>
-          <label className={who === "public" ? "on" : ""}><input type="radio" name="visibility" value="public" checked={who === "public"} onChange={() => setWho("public")} /><span><b>Open tender</b><small className="muted">Listed on Printopia. Any printing business can see it and bid.</small></span></label>
+          <Field label="Tender for" error={e.tenderAudience}><select name="tenderAudience" value={audience} onChange={(ev) => setAudience(ev.target.value)}><option value="printer">Printing businesses</option><option value="supplier">Suppliers</option></select></Field>
+          <label className={who === "public" ? "on" : ""}><input type="radio" name="visibility" value="public" checked={who === "public"} onChange={() => setWho("public")} /><span><b>Open tender</b><small className="muted">Listed on Printopia. Eligible businesses can bid.</small></span></label>
           <label className={who === "invited" ? "on" : ""}><input type="radio" name="visibility" value="invited" checked={who === "invited"} onChange={() => setWho("invited")} /><span><b>Invite only</b><small className="muted">Not listed. Only the businesses you invite can see it and bid.</small></span></label>
-          {who === "invited" || shortlist.length ? (
+          {who === "invited" || eligible.length ? (
             <div className="who-bids-list">
               <p className="small"><b>{who === "invited" ? "Invite from your shortlist" : "Also invite from your shortlist (optional)"}</b></p>
               {e.invite ? <p className="field-error">{e.invite}</p> : null}
-              {shortlist.length ? shortlist.map((o) => (
+              {eligible.length ? eligible.map((o) => (
                 <label key={o.id}><input type="checkbox" name="invite" value={o.id} /><span>{o.name}<small className="muted"> · {o.location.split(",")[0]}{o.verified ? " · Verified" : ""}</small></span></label>
-              )) : <p className="muted small">Your shortlist is empty. Open a printing business’s profile and choose “Add to shortlist”, then come back. <Link href="/companies?tab=printer">Find printers</Link></p>}
+              )) : <p className="muted small">Add an eligible business to your shortlist from its public page. <Link href={`/companies?tab=${audience}`}>Find {audience === "supplier" ? "suppliers" : "printers"}</Link></p>}
             </div>
           ) : null}
         </fieldset>
@@ -95,7 +98,7 @@ export function OpportunityForm({ kinds, kind, location, shortlist }: { kinds: O
   );
 }
 
-export function BidForm({ opportunityId, currency, label, existing }: { opportunityId: string; currency: string; label: string; existing?: { amount: string; leadTimeDays: number; details: string } }) {
+export function BidForm({ opportunityId, currency, label, allowPromotion, existing }: { opportunityId: string; currency: string; label: string; allowPromotion?: boolean; existing?: { amount: string; promotionalAmount?: string; leadTimeDays: number; details: string } }) {
   const [state, action] = useActionState(submitBid, undefined);
   const v = state?.values;
   const e = state?.errors ?? {};
@@ -106,25 +109,12 @@ export function BidForm({ opportunityId, currency, label, existing }: { opportun
       <FormError error={state?.error} />
       <input type="hidden" name="opportunityId" value={opportunityId} />
       <div className="form-row">
-        <Field label={`Price (${currency})`} error={e.amount}><input name="amount" inputMode="decimal" required defaultValue={v?.amount ?? existing?.amount} /></Field>
+        <Field label={`Total price (${currency})`} error={e.amount}><input name="amount" inputMode="decimal" required defaultValue={v?.amount ?? existing?.amount} /></Field>
         <Field label="Lead time (days)" error={e.leadTimeDays}><input name="leadTimeDays" type="number" min={1} max={365} required defaultValue={v?.leadTimeDays ?? existing?.leadTimeDays} /></Field>
       </div>
+      {allowPromotion ? <Field label={`Promotional total (${currency}, optional)`} error={e.promotionalAmount} hint="The buyer sees the original price and compares the discounted total."><input name="promotionalAmount" inputMode="decimal" defaultValue={v?.promotionalAmount ?? existing?.promotionalAmount} /></Field> : null}
       <Field label="Specifications and terms" error={e.details}><textarea name="details" rows={4} required defaultValue={v?.details ?? existing?.details} /></Field>
       <Submit>{existing ? "Update" : "Send"} {label}</Submit>
-    </form>
-  );
-}
-
-export function ProductForm() {
-  const [state, action] = useActionState(createProduct, undefined);
-  const e = state?.errors ?? {};
-  return (
-    <form action={action} className="form ws-panel">
-      <FormError error={state?.error} />
-      <Field label="Product or service name" error={e.title}><input name="title" required maxLength={120} defaultValue={state?.values?.title} /></Field>
-      <Field label="Category" error={e.category}><select name="category" defaultValue={state?.values?.category}>{productCategories.map((c) => <option key={c}>{c}</option>)}</select></Field>
-      <Field label="Description" error={e.description}><textarea name="description" rows={4} maxLength={1500} required defaultValue={state?.values?.description} /></Field>
-      <Submit>Save listing</Submit>
     </form>
   );
 }

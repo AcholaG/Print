@@ -19,7 +19,7 @@ export async function WorkspaceNav({ s }: { s: Session }) {
     groups.push({ label: "Win work", items: [{ href: "/jobs", label: "Print jobs", icon: "spark" }, { href: "/tenders", label: "Corporate Jobs", icon: "tender" }, { href: "/trade", label: "Trade printing", icon: "layers" }, { href: "/workspace/quotes", label: "Quotations and bids", icon: "quote" }] });
     groups.push({ label: "Buy", items: [requests, { href: "/suppliers", label: "Supplier marketplace", icon: "cart" }] });
   } else if (kind === "supplier") {
-    groups.push({ label: "Sell", items: [{ href: "/suppliers?tab=requests", label: "Supply requests", icon: "spark" }, { href: "/workspace/quotes", label: "Quotations sent", icon: "quote" }, { href: "/workspace/listings", label: "Products and services", icon: "tag" }] });
+    groups.push({ label: "Sell", items: [{ href: "/suppliers?tab=requests", label: "Supply requests", icon: "spark" }, { href: "/tenders?audience=supplier", label: "Supply tenders", icon: "tender" }, { href: "/workspace/quotes", label: "Quotations sent", icon: "quote" }, { href: "/workspace/listings", label: "Products and services", icon: "tag" }] });
   } else if (kind === "corporate") {
     groups.push({ label: "Procurement", items: [requests, { href: "/workspace/shortlist", label: "Shortlist", icon: "clients" }, { href: "/companies?tab=printer", label: "Find printers", icon: "building" }] });
   } else {
