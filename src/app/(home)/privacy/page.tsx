@@ -25,7 +25,7 @@ export default function PrivacyPage() {
         <table className="legal-table">
           <thead><tr><th scope="col">Data</th><th scope="col">Details</th></tr></thead>
           <tbody>
-            <tr><td>Account</td><td>Your name, email address and password (stored only as a one-way hash), whether you confirmed your email, your notification setting and your role in your organization.</td></tr>
+            <tr><td>Account</td><td>Your name, email address and password (stored only as a one-way hash), whether you confirmed your email, your notification setting, your role in your organization, and which version of the Terms of use and this policy you accepted and when.</td></tr>
             <tr><td>Organization profile</td><td>Name, location, description, categories, specialities, website, phone number, logo, products and services.</td></tr>
             <tr><td>What you post and send</td><td>Feed posts and photos, comments and likes, print jobs and tenders, bids and quotations, messages, saved items, shortlists, ratings and reviews, and reports you make.</td></tr>
             <tr><td>Team invitations</td><td>The email address of a colleague you invite, and who invited them.</td></tr>

@@ -3,6 +3,7 @@ import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { readSession } from "./session";
 import type { OrgKind } from "@/lib/accounts";
+import { TERMS_VERSION } from "@/lib/legal";
 
 export type Session = NonNullable<Awaited<ReturnType<typeof readSession>>>;
 
@@ -13,6 +14,8 @@ export async function requireSession(): Promise<Session> {
   const s = await requireSignedIn();
   // An account created with a temporary password can do nothing else until its owner chooses a new one.
   if (s.user.mustChangePassword) redirect("/set-password");
+  // Everyone must have accepted the current Terms of use and Privacy policy (recorded per version).
+  if (s.user.termsVersion !== TERMS_VERSION) redirect("/accept-terms");
   return s;
 }
 

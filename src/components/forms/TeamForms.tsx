@@ -2,6 +2,7 @@
 import { useActionState } from "react";
 import { acceptInvitation, inviteMember } from "@/app/actions/team";
 import { Field, FormError, Submit } from "./Form";
+import { TermsCheckbox } from "./AuthForms";
 
 export function InviteForm() {
   const [state, action] = useActionState(inviteMember, undefined);
@@ -31,6 +32,7 @@ export function AcceptInviteForm({ token, email, orgName }: { token: string; ema
       <input type="hidden" name="token" value={token} />
       <Field label="Your name" error={e.name}><input name="name" autoComplete="name" required defaultValue={state?.values?.name} /></Field>
       <Field label="Password" error={e.password} hint="At least 10 characters."><input name="password" type="password" autoComplete="new-password" minLength={10} required /></Field>
+      <TermsCheckbox error={e.accept_terms} />
       <Submit>Join {orgName}</Submit>
     </form>
   );

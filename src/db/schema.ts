@@ -35,8 +35,21 @@ export const users = pgTable("users", {
   emailNotifications: boolean("email_notifications").notNull().default(true),
   // Set for accounts created with a temporary password: the person must choose their own before using the workspace.
   mustChangePassword: boolean("must_change_password").notNull().default(false),
+  // The Terms of use / Privacy policy version (src/lib/legal.ts TERMS_VERSION) this person last accepted, and when.
+  // History of every acceptance is in terms_acceptances.
+  termsVersion: text("terms_version"),
+  termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
   createdAt: created(),
 }, (t) => [uniqueIndex("users_email_lower").on(sql`lower(${t.email})`)]);
+
+// Each time a person accepted a version of the Terms of use and Privacy policy: never updated or deleted by the app
+// (removed only with the person's account). How: at sign-up, on joining a team, or when asked after a change.
+export const termsAcceptances = pgTable("terms_acceptances", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  version: text("version").notNull(),
+  method: text("method").notNull(),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.version] })]);
 
 export const sessions = pgTable("sessions", {
   tokenHash: text("token_hash").primaryKey(),

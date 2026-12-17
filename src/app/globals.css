@@ -93,3 +93,4 @@ fieldset.field{border:0;padding:0;margin:0}fieldset.field legend{padding:0;margi
 .profile-button{display:inline-flex;align-items:center;gap:7px;color:var(--brand-dark);font-size:13px;font-weight:700;white-space:nowrap}
 .profile-button:hover{color:var(--brand);text-decoration:underline}
 .company-listings{display:grid;gap:10px;scroll-margin-top:85px}
+.terms-check{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#f9fbfd}.terms-check input{margin-top:3px;flex:none}.terms-check.has-error{border-color:#d9534f}.terms-check .field-error{display:block}

@@ -1,4 +1,6 @@
 "use server";
+import { TERMS_VERSION } from "@/lib/legal";
+import { acceptedCurrent } from "@/lib/terms";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
@@ -85,6 +87,7 @@ export async function acceptInvitation(_: FormState, form: FormData): Promise<Fo
   const p = acceptSchema.safeParse({ ...v, password: form.get("password") });
   if (!p.success) return { errors: fieldErrors(p.error), values: v };
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return { error: "This invitation link isn't valid." };
+  if (!acceptedCurrent(form)) return { errors: { accept_terms: "Tick the box to accept the Terms of use and Privacy policy." }, values: v };
   const passwordHash = await hashPassword(p.data.password);
   let userId: string | undefined;
   try {
@@ -94,9 +97,11 @@ export async function acceptInvitation(_: FormState, form: FormData): Promise<Fo
         where token_hash = ${hashToken(token)} and accepted_at is null and expires_at > now()
         returning org_id, email, role
       ), u as (
-        insert into users (email, name, password_hash, email_verified_at)
-        select email, ${p.data.name}, ${passwordHash}, now() from claim
+        insert into users (email, name, password_hash, email_verified_at, terms_version, terms_accepted_at)
+        select email, ${p.data.name}, ${passwordHash}, now(), ${TERMS_VERSION}, now() from claim
         returning id
+      ), t as (
+        insert into terms_acceptances (user_id, version, method) select id, ${TERMS_VERSION}, 'invitation' from u
       )
       insert into memberships (org_id, user_id, role)
       select claim.org_id, u.id, claim.role from claim, u

@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { eq } from "drizzle-orm";
+import { formatDate } from "@/lib/format";
 import { db, schema } from "@/db";
 import { AccountForm, PasswordForm, ResendVerification } from "@/components/forms/AuthForms";
 import { PageHead } from "@/components/workspace/PageHead";
@@ -6,7 +8,7 @@ import { emailConfirmationRequired, requireSession } from "@/lib/auth";
 
 export default async function AccountPage() {
   const s = await requireSession();
-  const [u] = await db.select({ notifications: schema.users.emailNotifications }).from(schema.users).where(eq(schema.users.id, s.user.id)).limit(1);
+  const [u] = await db.select({ notifications: schema.users.emailNotifications, termsVersion: schema.users.termsVersion, termsAcceptedAt: schema.users.termsAcceptedAt }).from(schema.users).where(eq(schema.users.id, s.user.id)).limit(1);
   return (
     <>
       <PageHead title="Account" intro={`Signed in as ${s.user.email}`} />
@@ -16,6 +18,7 @@ export default async function AccountPage() {
       </section>
       <AccountForm name={s.user.name} notifications={u?.notifications ?? true} />
       <PasswordForm />
+      {u?.termsAcceptedAt ? <p className="muted small">You accepted the <Link href="/terms">Terms of use</Link> and <Link href="/privacy">Privacy policy</Link> (version {u.termsVersion}) on {formatDate(u.termsAcceptedAt)}.</p> : null}
     </>
   );
 }

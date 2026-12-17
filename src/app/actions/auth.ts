@@ -6,6 +6,8 @@ import { canPost, regions } from "@/lib/accounts";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession, deleteSession } from "@/lib/auth/session";
 import { requireSession, requireSignedIn } from "@/lib/auth";
+import { acceptedCurrent, acceptTermsSql } from "@/lib/terms";
+import { TERMS_VERSION } from "@/lib/legal";
 import { consumeToken, recentlySent, sendPasswordReset, sendVerification } from "@/lib/email/account";
 import { revalidatePath } from "next/cache";
 import { eq, sql } from "drizzle-orm";
@@ -34,6 +36,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const parsed = signUpSchema.safeParse({ ...v, password: form.get("password") });
   if (!parsed.success) return { errors: fieldErrors(parsed.error), values: v };
   const { kind, name, orgName, location, email, password } = parsed.data;
+  if (!acceptedCurrent(form)) return { errors: { accept_terms: "Tick the box to accept the Terms of use and Privacy policy." }, values: v };
   const [existing] = await db.select({ id: schema.users.id }).from(schema.users).where(sql`lower(${schema.users.email}) = ${email}`).limit(1);
   if (existing) return { errors: { email: "There is already an account with this email. Sign in instead." }, values: v };
 
@@ -44,6 +47,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     const [user] = await tx.insert(schema.users).values({ email, name, passwordHash }).returning({ id: schema.users.id });
     const [org] = await tx.insert(schema.organizations).values({ slug, kind, name: displayName, location }).returning({ id: schema.organizations.id });
     await tx.insert(schema.memberships).values({ orgId: org.id, userId: user.id, role: "owner" });
+    await tx.execute(acceptTermsSql(user.id, "sign_up"));
     return user.id;
   });
   await createSession(userId);
@@ -134,4 +138,13 @@ export async function changePassword(_: FormState, form: FormData): Promise<Form
   await createSession(s.user.id);
   if (s.user.mustChangePassword) redirect(s.user.isAdmin ? "/admin?password=1" : "/workspace");
   return { values: { saved: "1" } };
+}
+
+/** Accept the current Terms of use and Privacy policy (asked of people who haven't accepted this version yet). */
+export async function acceptTerms(_: FormState, form: FormData): Promise<FormState> {
+  const s = await requireSignedIn();
+  if (!acceptedCurrent(form)) return { errors: { accept_terms: "Tick the box to accept, or sign out." } };
+  if (s.user.termsVersion !== TERMS_VERSION) await db.execute(acceptTermsSql(s.user.id, "prompt"));
+  const next = String(form.get("next") ?? "");
+  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/workspace");
 }

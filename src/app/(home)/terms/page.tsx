@@ -83,7 +83,7 @@ export default function TermsPage() {
       </Section>
 
       <Section id="changes" title="12. Changes and ending">
-        <p>We may update these terms. If a change matters, we will tell you in advance on the site or by email. You can stop using Printopia at any time and ask us to close your account at <ContactEmail />. We may close accounts that break these terms.</p>
+        <p>We may update these terms. If a change matters, we will tell you in advance on the site or by email, and ask you to accept the new version before you continue using your workspace. We keep a record of which version you accepted and when. You can stop using Printopia at any time and ask us to close your account at <ContactEmail />. We may close accounts that break these terms.</p>
       </Section>
 
       <Section id="law" title="13. Governing law">

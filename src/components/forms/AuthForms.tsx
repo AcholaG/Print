@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { changePassword, forgotPassword, resendVerification, resetPassword, signIn, signUp, updateAccount } from "@/app/actions/auth";
+import { acceptTerms, changePassword, forgotPassword, resendVerification, resetPassword, signIn, signUp, updateAccount } from "@/app/actions/auth";
+import { TERMS_VERSION } from "@/lib/legal";
 import { ACCOUNT, regions, type OrgKind } from "@/lib/accounts";
 import { Field, FormError, Submit } from "./Form";
 
@@ -67,7 +68,7 @@ export function SignUpForm({ initialType, intent }: { initialType?: string; inte
       </div>
       <Field label="Email" error={e.email}><input name="email" type="email" autoComplete="email" defaultValue={v?.email} required /></Field>
       <Field label="Password" error={e.password} hint="At least 10 characters."><input name="password" type="password" autoComplete="new-password" minLength={10} required /></Field>
-      <p className="muted small">By creating an account you agree to the <Link href="/terms" target="_blank">Terms of use</Link> and confirm you have read the <Link href="/privacy" target="_blank">Privacy policy</Link>.</p>
+      <TermsCheckbox error={e.accept_terms} />
       <Submit>Create {ACCOUNT[kind].label.toLowerCase()} account</Submit>
       <p className="muted small">Already registered? <Link href="/sign-in">Sign in</Link></p>
     </form>
@@ -140,6 +141,29 @@ export function PasswordForm({ first = false }: { first?: boolean }) {
       <Field label={first ? "Temporary password" : "Current password"} error={e.current}><input name="current" type="password" autoComplete="current-password" required /></Field>
       <Field label="New password" error={e.password} hint="At least 10 characters."><input name="password" type="password" autoComplete="new-password" minLength={10} required /></Field>
       <Submit>{first ? "Save my new password" : "Change password"}</Submit>
+    </form>
+  );
+}
+
+/** Required agreement. Sends the version shown, so the server records exactly what was accepted. */
+export function TermsCheckbox({ error }: { error?: string }) {
+  return (
+    <label className={`terms-check ${error ? "has-error" : ""}`}>
+      <input type="checkbox" name="accept_terms" value={TERMS_VERSION} required />
+      <span>I agree to the <Link href="/terms" target="_blank">Terms of use</Link> and have read the <Link href="/privacy" target="_blank">Privacy policy</Link>.{error ? <small className="field-error">{error}</small> : null}</span>
+    </label>
+  );
+}
+
+export function AcceptTermsForm({ next, updated }: { next: string; updated: boolean }) {
+  const [state, action] = useActionState(acceptTerms, undefined);
+  return (
+    <form action={action} className="form card padded auth-card">
+      <h1>{updated ? "We’ve updated our terms" : "Please accept our terms"}</h1>
+      <p className="muted">{updated ? "Please read the updated Terms of use and Privacy policy and accept them to continue." : "Before you continue, please read and accept the Terms of use and Privacy policy."}</p>
+      <input type="hidden" name="next" value={next} />
+      <TermsCheckbox error={state?.errors?.accept_terms} />
+      <Submit>Accept and continue</Submit>
     </form>
   );
 }
