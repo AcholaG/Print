@@ -62,10 +62,10 @@ export default async function PublicationPage({ params, searchParams }: { params
                 <td>{o.total != null ? money(o.service.currency, Math.round(o.total / qty)) : "—"}</td>
                 <td>{o.proof != null ? money(o.service.currency, o.proof) : <span className="muted small">Not offered</span>}</td>
                 <td>{o.service.leadTimeDays} working day{o.service.leadTimeDays === 1 ? "" : "s"}</td>
-                <td className="row-actions">
+                <td><div className="row-actions">
                   {ready && o.proof != null ? <Link className="secondary fit" href={`/workspace/books/${p.id}/order?service=${o.service.id}&proof=1`}>Order proof</Link> : null}
                   {ready && o.total != null ? <Link className="primary fit" href={`/workspace/books/${p.id}/order?service=${o.service.id}&qty=${qty}`}>Order {qty.toLocaleString("en")}</Link> : null}
-                </td>
+                </div></td>
               </tr>
             ))}</tbody>
           </table></div>
