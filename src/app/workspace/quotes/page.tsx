@@ -1,15 +1,16 @@
 import Link from "next/link";
+import { BidPrice } from "@/components/BidPrice";
 import { PageHead } from "@/components/workspace/PageHead";
-import { OPPORTUNITY, opportunityKinds } from "@/lib/accounts";
+import { OPPORTUNITY, bidKindsFor } from "@/lib/accounts";
 import { requireSession } from "@/lib/auth";
 import { bidsBy } from "@/lib/data/opportunities";
-import { formatDate, money, plural } from "@/lib/format";
+import { formatDate, plural } from "@/lib/format";
 
 const STATUS = { submitted: "Awaiting decision", withdrawn: "Withdrawn", awarded: "Won", not_selected: "Not selected" } as const;
 
 export default async function QuotesPage() {
   const s = await requireSession();
-  if (!opportunityKinds.some((k) => OPPORTUNITY[k].bidders === s.org.kind)) return <><PageHead title="Quotations" /><p className="muted">Quotations are sent by printing businesses and suppliers. <Link href="/workspace/requests">See what you have received</Link>.</p></>;
+  if (!bidKindsFor(s.org.kind).length) return <><PageHead title="Quotations" /><p className="muted">Quotations are sent by printing businesses and suppliers. <Link href="/workspace/requests">See what you have received</Link>.</p></>;
   const rows = await bidsBy(s.org.id);
   return (
     <>
@@ -21,7 +22,7 @@ export default async function QuotesPage() {
             <tbody>{rows.map(({ bid, op, owner }) => (
               <tr key={bid.id}>
                 <th scope="row"><Link href={`/opportunities/${op.id}`}>{op.title}</Link><br /><span className="muted small">{OPPORTUNITY[op.kind].label} · {owner.name} · closes {formatDate(op.closesOn)}</span></th>
-                <td>{money(bid.currency, bid.amountMinor)}</td>
+                <td><BidPrice bid={bid} /></td>
                 <td>{plural(bid.leadTimeDays, "day")}</td>
                 <td><span className={`badge ${bid.status === "awarded" ? "ok" : bid.status === "submitted" ? "info" : ""}`}>{STATUS[bid.status]}</span></td>
               </tr>

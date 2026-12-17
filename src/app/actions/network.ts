@@ -5,18 +5,17 @@ import { redirect } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { canBid, canPost, canPublish, currencies, OPPORTUNITY, regions, type OpportunityKind } from "@/lib/accounts";
+import { canBid, canPost, canPublish, currencies, OPPORTUNITY, regions, type TenderAudience } from "@/lib/accounts";
 import { getSession, requireSession } from "@/lib/auth";
 import { gateWrite } from "@/lib/gate";
 import { onBidSubmitted } from "@/lib/integrations/events";
 import { awardOpportunity, completeAwarded, setOpportunityState } from "@/lib/workflow";
 import { notifyInvited, notifyMessage, notifyNewBid, notifyReview } from "@/lib/notify";
-import { isInvited } from "@/lib/data/opportunities";
 import { canShortlist } from "@/lib/data/shortlists";
 import { today } from "@/lib/format";
 import { filesFrom, ImageError, removeImages, saveImage, saveImages } from "@/lib/media";
 import { currentPlan } from "@/lib/plans";
-import { fieldErrors, toMinor, values, type FormState } from "@/lib/forms";
+import { fieldErrors, priceMinor, toMinor, values, type FormState } from "@/lib/forms";
 
 const uuid = z.string().uuid();
 
@@ -130,6 +129,7 @@ export async function toggleSave(form: FormData) {
 // ---- Opportunities and bids --------------------------------------------------------------------------------------
 const opportunitySchema = z.object({
   kind: z.enum(["print_job", "tender", "trade_printing", "supply_request"]),
+  tenderAudience: z.enum(["", "printer", "supplier"]),
   title: z.string().trim().min(4, "Enter a title.").max(140),
   specifications: z.string().trim().min(10, "Describe what you need.").max(5000),
   quantity: z.string().trim().min(1, "Enter a quantity.").max(80),
@@ -143,13 +143,14 @@ export async function createOpportunity(_: FormState, form: FormData): Promise<F
   const s = await requireSession();
   const blocked = gateWrite(s);
   if (blocked) return { error: blocked };
-  const v = values(form, ["kind", "title", "specifications", "quantity", "location", "currency", "budget", "closesOn"]);
+  const v = values(form, ["kind", "tenderAudience", "title", "specifications", "quantity", "location", "currency", "budget", "closesOn"]);
   const p = opportunitySchema.safeParse(v);
   if (!p.success) return { errors: fieldErrors(p.error), values: v };
   if (!canPost(s.org.kind, p.data.kind)) return { error: `Your account type cannot post a ${OPPORTUNITY[p.data.kind].label.toLowerCase()}.`, values: v };
   if (p.data.closesOn <= today()) return { errors: { closesOn: "Choose a date after today." }, values: v };
   const budgetMinor = p.data.budget.trim() ? toMinor(p.data.budget) : null;
   if (p.data.budget.trim() && budgetMinor === null) return { errors: { budget: "Enter an amount, or leave it empty." }, values: v };
+  const tenderAudience: TenderAudience = p.data.kind === "tender" && p.data.tenderAudience === "supplier" ? "supplier" : "printer";
   // Invite-only: tenders from corporate clients, to businesses on their shortlist (at least one).
   const inviteOnly = form.get("visibility") === "invited" && p.data.kind === "tender" && canShortlist(s.org.kind);
   const invite = form.getAll("invite").map(String).filter((x) => uuid.safeParse(x).success);
@@ -157,16 +158,17 @@ export async function createOpportunity(_: FormState, form: FormData): Promise<F
   const values_ = {
     orgId: s.org.id, createdBy: s.user.id, kind: p.data.kind, title: p.data.title, specifications: p.data.specifications,
     quantity: p.data.quantity, location: p.data.location, currency: p.data.currency, budgetMinor, closesOn: p.data.closesOn,
+    tenderAudience,
     visibility: inviteOnly ? "invited" as const : "public" as const,
   };
   let invited: string[] = [];
   const id = await db.transaction(async (tx) => {
     const [row] = await tx.insert(schema.opportunities).values(values_).returning({ id: schema.opportunities.id });
     if (invite.length && p.data.kind === "tender" && canShortlist(s.org.kind)) {
-      // Only businesses on this organization's own shortlist (active printers) can be invited.
+      // Only businesses on this organization's own shortlist, of the tender's audience, can be invited.
       invited = ((await tx.execute(sql`insert into opportunity_invitations (opportunity_id, org_id, invited_by)
         select ${row.id}, sl.member_org_id, ${s.user.id} from shortlists sl
-          join organizations m on m.id = sl.member_org_id and m.kind = 'printer' and m.suspended_at is null
+          join organizations m on m.id = sl.member_org_id and m.kind::text = ${tenderAudience} and m.suspended_at is null
         where sl.org_id = ${s.org.id} and sl.member_org_id in (${sql.join(invite.map((x) => sql`${x}`), sql`, `)})
         on conflict do nothing returning org_id`)).rows as { org_id: string }[]).map((r) => r.org_id);
       if (inviteOnly && !invited.length) throw new NoInvitees();
@@ -182,7 +184,8 @@ export async function createOpportunity(_: FormState, form: FormData): Promise<F
 class NoInvitees extends Error {}
 
 const bidSchema = z.object({
-  amount: z.string().min(1, "Enter your price."),
+  amount: z.string().trim().min(1, "Enter your price."),
+  promotionalAmount: z.string().trim(),
   leadTimeDays: z.coerce.number().int("Whole days.").min(1, "At least one day.").max(365),
   details: z.string().trim().min(5, "Add your specifications and terms.").max(3000),
 });
@@ -192,21 +195,38 @@ export async function submitBid(_: FormState, form: FormData): Promise<FormState
   const blocked = gateWrite(s);
   if (blocked) return { error: blocked };
   const opportunityId = uuid.parse(form.get("opportunityId"));
-  const v = values(form, ["amount", "leadTimeDays", "details"]);
+  const v = values(form, ["amount", "promotionalAmount", "leadTimeDays", "details"]);
   const p = bidSchema.safeParse(v);
   if (!p.success) return { errors: fieldErrors(p.error), values: v };
-  const amountMinor = toMinor(p.data.amount);
-  if (!amountMinor) return { errors: { amount: "Enter a price above zero." }, values: v };
-  const [o] = await db.select().from(schema.opportunities).where(eq(schema.opportunities.id, opportunityId)).limit(1);
-  if (!o || o.status !== "open" || o.closesOn < today()) return { error: "This opportunity is no longer taking quotations." };
-  if (o.orgId === s.org.id) return { error: "You cannot quote on your own request." };
-  if (!canBid(s.org.kind, o.kind as OpportunityKind)) return { error: "Your account type cannot quote on this." };
-  if (o.visibility === "invited" && !(await isInvited(o.id, s.org.id))) return { error: "This tender is by invitation only." };
-  // One bid per organization; resubmitting replaces it while the opportunity is open.
-  const [saved] = await db.insert(schema.bids).values({ opportunityId, orgId: s.org.id, submittedBy: s.user.id, amountMinor, currency: o.currency, leadTimeDays: p.data.leadTimeDays, details: p.data.details })
-    .onConflictDoUpdate({ target: [schema.bids.opportunityId, schema.bids.orgId], set: { amountMinor, leadTimeDays: p.data.leadTimeDays, details: p.data.details, status: "submitted", submittedBy: s.user.id, updatedAt: new Date() } })
-    .returning({ id: schema.bids.id, inserted: sql<boolean>`(xmax = 0)` });
-  if (saved?.inserted) { notifyNewBid(o, s.org.name); await onBidSubmitted(o, saved.id); }
+  const standard = priceMinor(p.data.amount);
+  if (!standard) return { errors: { amount: "Enter a positive price with up to two decimal places." }, values: v };
+  // Suppliers may offer a promotional price below their standard price; the buyer sees both.
+  const promo = p.data.promotionalAmount ? priceMinor(p.data.promotionalAmount) : null;
+  if (p.data.promotionalAmount && (!promo || promo >= standard || s.org.kind !== "supplier")) {
+    return { errors: { promotionalAmount: "A supplier promotion must be positive and lower than the standard price." }, values: v };
+  }
+  const result = await db.transaction(async (tx) => {
+    // Lock the opportunity so an award or closure can't race a change to the price.
+    const [o] = await tx.select().from(schema.opportunities).where(eq(schema.opportunities.id, opportunityId)).for("update");
+    if (!o || o.hiddenAt || o.status !== "open" || o.closesOn < today()) return { error: "This opportunity is no longer taking quotations." };
+    const [owner] = await tx.select({ suspendedAt: schema.organizations.suspendedAt }).from(schema.organizations).where(eq(schema.organizations.id, o.orgId));
+    if (!owner || owner.suspendedAt) return { error: "This opportunity is no longer taking quotations." };
+    if (o.orgId === s.org.id) return { error: "You cannot quote on your own request." };
+    if (!canBid(s.org.kind, o.kind, o.tenderAudience)) return { error: "Your account type cannot quote on this." };
+    if (o.visibility === "invited") {
+      const [invite] = await tx.select({ orgId: schema.opportunityInvitations.orgId }).from(schema.opportunityInvitations)
+        .where(and(eq(schema.opportunityInvitations.opportunityId, o.id), eq(schema.opportunityInvitations.orgId, s.org.id)));
+      if (!invite) return { error: "This tender is by invitation only." };
+    }
+    // One bid per organization; resubmitting replaces it while the opportunity is open.
+    const quotation = { amountMinor: promo ?? standard, regularAmountMinor: promo ? standard : null, currency: o.currency, leadTimeDays: p.data.leadTimeDays, details: p.data.details, submittedBy: s.user.id };
+    const [saved] = await tx.insert(schema.bids).values({ opportunityId, orgId: s.org.id, ...quotation })
+      .onConflictDoUpdate({ target: [schema.bids.opportunityId, schema.bids.orgId], set: { ...quotation, status: "submitted", updatedAt: new Date() } })
+      .returning({ id: schema.bids.id, inserted: sql<boolean>`(xmax = 0)` });
+    return { o, saved };
+  });
+  if ("error" in result) return { error: result.error, values: v };
+  if (result.saved.inserted) { notifyNewBid(result.o, s.org.name); await onBidSubmitted(result.o, result.saved.id); }
   revalidatePath(`/opportunities/${opportunityId}`);
   redirect(`/opportunities/${opportunityId}?sent=1`);
 }

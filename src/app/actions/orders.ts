@@ -64,7 +64,7 @@ export async function placeProductOrder(_: FormState, form: FormData): Promise<F
   const d = delivery(form);
   if (d.delivery === "deliver" && d.address.length < 5) return { errors: { address: "Enter the delivery address." } };
   let placed;
-  try { placed = await placeSupplyOrder(s, productId.data, qty, d); } catch (e) { if (e instanceof OrderError) return { error: e.message }; throw e; }
+  try { placed = await placeSupplyOrder(s, productId.data, qty, { ...d, variant: String(form.get("variant") ?? "") }); } catch (e) { if (e instanceof OrderError) return { error: e.message }; throw e; }
   const o = await orderRow(placed.id);
   if (o) notifyOrder(o.sellerOrgId, o, "New order placed", "The buyer will pay next; you’ll be told when the payment is in.");
   redirect(`/workspace/orders/${placed.id}?placed=1`);

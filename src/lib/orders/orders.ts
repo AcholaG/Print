@@ -1,4 +1,5 @@
 import "server-only";
+import { minQuantityOf, parseOffer, tierFor, variantsOf } from "@/lib/catalogue";
 import { randomUUID } from "node:crypto";
 import { desc, eq, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -86,20 +87,32 @@ export async function placePrintOrder(s: Session, serviceId: string, sel: Select
 }
 
 /** Place an order for a supplier's product. */
-export async function placeSupplyOrder(s: Session, productId: string, quantity: number, opts: Delivery) {
+export async function placeSupplyOrder(s: Session, productId: string, quantity: number, opts: Delivery & { variant?: string }) {
   const row = await productById(productId);
   const p = row?.product;
   if (!p || !p.active || !p.priceMinor || row.seller.suspendedAt) throw new OrderError("This product isn't available to order.");
   if (p.orgId === s.org.id) throw new OrderError("You can’t order from your own store.");
-  if (!Number.isInteger(quantity) || quantity < p.minQty) throw new OrderError(`The minimum order is ${p.minQty} ${p.unitLabel}${p.minQty === 1 ? "" : "s"}.`);
+  if (!Number.isInteger(quantity) || quantity < 1) throw new OrderError("Enter a whole quantity.");
+  // With retail/wholesale tiers the unit price is the tier for the chosen size/grade that the quantity reaches.
+  const offer = parseOffer(p.offer);
+  let unit = p.priceMinor, summary = [`${quantity.toLocaleString("en")} × ${p.unitLabel}`];
+  if (offer) {
+    const variant = variantsOf(offer).find((x) => x.key === opts.variant);
+    if (!variant) throw new OrderError("Choose a size and grade.");
+    const tier = tierFor(offer, variant.key, quantity);
+    const min = minQuantityOf(offer, variant.key);
+    if (!tier) throw new OrderError(`The minimum order for ${variant.label} is ${min} ${p.unitLabel}${min === 1 ? "" : "s"}.`);
+    unit = tier.unitPriceMinor;
+    summary = [variant.label, `${tier.channel === "wholesale" ? "Wholesale" : "Retail"} price (from ${tier.minQuantity})`, ...summary];
+  } else if (quantity < p.minQty) throw new OrderError(`The minimum order is ${p.minQty} ${p.unitLabel}${p.minQty === 1 ? "" : "s"}.`);
   if (p.stock != null && quantity > p.stock) throw new OrderError(`Only ${p.stock} in stock.`);
   const [commission, settings] = await Promise.all([commissionBps(), sellerSettings(p.orgId)]);
-  const total = p.priceMinor * quantity;
+  const total = unit * quantity;
   const id = randomUUID();
   await db.transaction(async (tx) => {
     await tx.insert(schema.orders).values({
       id, kind: "supply", buyerOrgId: s.org.id, buyerUserId: s.user.id, sellerOrgId: p.orgId, productId: p.id, title: p.title,
-      spec: { summary: [`${quantity.toLocaleString("en")} × ${p.unitLabel}`], unitPriceMinor: p.priceMinor, unitLabel: p.unitLabel },
+      spec: { summary, unitPriceMinor: unit, unitLabel: p.unitLabel, ...(offer ? { variant: opts.variant } : {}) },
       quantity, currency: p.currency, subtotalMinor: total, totalMinor: total, commissionBps: commission, depositBps: settings?.depositBps ?? 10000,
       notes: opts.notes, delivery: opts.delivery, deliveryAddress: opts.address,
     });

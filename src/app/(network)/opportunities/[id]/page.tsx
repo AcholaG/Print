@@ -5,7 +5,8 @@ import { Notice } from "@/components/ui";
 import { ReportButton, SaveButton } from "@/components/network/Buttons";
 import { BidForm } from "@/components/forms/WorkForms";
 import { withdrawBid } from "@/app/actions/network";
-import { ACCOUNT, canBid, OPPORTUNITY } from "@/lib/accounts";
+import { ACCOUNT, canBid, eligibleBidder, OPPORTUNITY } from "@/lib/accounts";
+import { BidPrice } from "@/components/BidPrice";
 import { canView, isOpen, opportunity, ownBid } from "@/lib/data/opportunities";
 import { formatDate, money } from "@/lib/format";
 import { viewerContext, type Search } from "@/lib/viewer";
@@ -36,7 +37,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
   const mine = s?.org.id === op.orgId;
   const bid = s && !mine ? await ownBid(op.id, s.org.id) : null;
   const open = isOpen(op);
-  const eligible = s ? canBid(s.org.kind, op.kind) : false;
+  const eligible = s ? canBid(s.org.kind, op.kind, op.tenderAudience) : false;
   return (
     <>
       <p className="crumbs">{inviteOnly ? <Link href={mine ? "/workspace/requests" : "/workspace"}>{mine ? "Requests" : "Workspace"}</Link> : <Link href={meta.path}>{meta.plural}</Link>} / {op.title}</p>
@@ -45,7 +46,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
       {op.hiddenAt ? <Notice tone="warn">Hidden from the network by Printopia moderation.</Notice> : null}
       {sp.sent ? <Notice>Your {meta.bidLabel} was sent. Only {owner.name} can see it.</Notice> : null}
       <article className="card job">
-        <div className="split"><span className="tag">{meta.label}{inviteOnly ? " · Invite only" : ""}{op.source === "industrial_journal" ? " · via Industrial Journal" : ""}</span>{s ? <span className="inline-actions">{inviteOnly ? null : <SaveButton type="opportunity" id={op.id} saved={saved.has(op.id)} back={`/opportunities/${op.id}`} />}{!mine ? <ReportButton type="opportunity" id={op.id} back={`/opportunities/${op.id}`} /> : null}</span> : null}</div>
+        <div className="split"><span className="tag">{meta.label}{op.kind === "tender" && op.tenderAudience === "supplier" ? " · for suppliers" : ""}{inviteOnly ? " · Invite only" : ""}{op.source === "industrial_journal" ? " · via Industrial Journal" : ""}</span>{s ? <span className="inline-actions">{inviteOnly ? null : <SaveButton type="opportunity" id={op.id} saved={saved.has(op.id)} back={`/opportunities/${op.id}`} />}{!mine ? <ReportButton type="opportunity" id={op.id} back={`/opportunities/${op.id}`} /> : null}</span> : null}</div>
         <h1 className="detail-title">{op.title}</h1>
         <p className="muted">{mine ? "Your request" : <Link href={`/companies/${owner.slug}`}>{owner.name}</Link>} · {ACCOUNT[owner.kind].label} · {op.location}</p>
         <p className="pre">{op.specifications}</p>
@@ -63,20 +64,20 @@ export default async function OpportunityPage({ params, searchParams }: { params
       {mine ? (
         <div className="card padded stack"><p>This is your request. Quotations are private to you.</p><Link className="primary fit" href={`/workspace/requests/${op.id}`}>Compare quotations</Link></div>
       ) : !s ? (
-        <div className="card padded stack"><p>{ACCOUNT[meta.bidders].plural} can {meta.bidLabel === "bid" ? "bid" : "quote"} on this.</p><div className="actions"><Link className="primary" href={`/sign-in?next=/opportunities/${op.id}`}>Sign in</Link><Link className="secondary" href="/sign-up">Create an account</Link></div></div>
+        <div className="card padded stack"><p>{ACCOUNT[eligibleBidder(op.kind, op.tenderAudience)].plural} can {meta.bidLabel === "bid" ? "bid" : "quote"} on this.</p><div className="actions"><Link className="primary" href={`/sign-in?next=/opportunities/${op.id}`}>Sign in</Link><Link className="secondary" href="/sign-up">Create an account</Link></div></div>
       ) : bid && (bid.status !== "submitted" || !open) ? (
         <div className="card padded stack">
           <h2>Your {meta.bidLabel}</h2>
-          <p><b>{money(bid.currency, bid.amountMinor)}</b> · {bid.leadTimeDays} days · <span className="tag">{BID_STATUS[bid.status]}</span></p>
+          <p><BidPrice bid={bid} /> · {bid.leadTimeDays} days · <span className="tag">{BID_STATUS[bid.status]}</span></p>
           <p className="pre">{bid.details}</p>
         </div>
       ) : open && eligible ? (
         <>
-          <BidForm opportunityId={op.id} currency={op.currency} label={meta.bidLabel} existing={bid ? { amount: String(bid.amountMinor / 100), leadTimeDays: bid.leadTimeDays, details: bid.details } : undefined} />
+          <BidForm opportunityId={op.id} currency={op.currency} label={meta.bidLabel} allowPromotion={s.org.kind === "supplier"} existing={bid ? { amount: String((bid.regularAmountMinor ?? bid.amountMinor) / 100), promotionalAmount: bid.regularAmountMinor === null ? "" : String(bid.amountMinor / 100), leadTimeDays: bid.leadTimeDays, details: bid.details } : undefined} />
           {bid ? <form action={withdrawBid}><input type="hidden" name="opportunityId" value={op.id} /><button className="text-btn danger">Withdraw my {meta.bidLabel}</button></form> : null}
         </>
       ) : open ? (
-        <p className="card padded muted">Only {ACCOUNT[meta.bidders].plural.toLowerCase()} can {meta.bidLabel === "bid" ? "bid" : "quote"} on {meta.plural.toLowerCase()}.</p>
+        <p className="card padded muted">Only {ACCOUNT[eligibleBidder(op.kind, op.tenderAudience)].plural.toLowerCase()} can {meta.bidLabel === "bid" ? "bid" : "quote"} on {meta.plural.toLowerCase()}.</p>
       ) : <p className="card padded muted">This opportunity is no longer taking {meta.bidLabel}s.</p>}
     </>
   );

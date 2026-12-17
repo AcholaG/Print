@@ -4,9 +4,9 @@ import { db, schema } from "@/db";
 import type { OrgKind } from "@/lib/accounts";
 import { reputationFields } from "./orgs";
 
-/** Who keeps a shortlist and invites to private tenders: corporate clients. Who can be on one: printing businesses. */
+/** Who keeps a shortlist and invites to private tenders: corporate clients. Who can be on one: printers and suppliers. */
 export const canShortlist = (kind: OrgKind) => kind === "corporate";
-export const shortlistable = (kind: OrgKind) => kind === "printer";
+export const shortlistable = (kind: OrgKind) => kind === "printer" || kind === "supplier";
 
 const o = schema.organizations;
 

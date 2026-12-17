@@ -9,6 +9,7 @@ import { productById } from "@/lib/catalog/data";
 import { money } from "@/lib/format";
 import { logoUrl, mediaUrl } from "@/lib/media-url";
 import { sellerSettings } from "@/lib/orders/orders";
+import { parseOffer } from "@/lib/catalogue";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const row = await productById((await params).id);
@@ -34,7 +35,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           ) : null}
           <span className="tag">{p.category}</span>
           <h1>{p.title}</h1>
-          {p.priceMinor ? <p className="product-from"><b>{money(p.currency, p.priceMinor)}</b> per {p.unitLabel}</p> : null}
+          {p.priceMinor ? <p className="product-from">{p.offer ? "From " : null}<b>{money(p.currency, p.priceMinor)}</b> per {p.unitLabel}{parseOffer(p.offer)?.tiers.some((t) => t.channel === "wholesale") ? <span className="tag">Wholesale prices</span> : null}</p> : null}
           <Link className="product-seller" href={`/companies/${seller.slug}`}><Avatar name={seller.name} kind={seller.kind} src={logoUrl(seller.logoKey)} /><span><b>{seller.name}</b><small className="muted">{seller.location}{seller.verifiedAt ? <> · <BadgeCheck size={13} /> Verified</> : null}</small></span></Link>
           <p className="pre">{p.description}</p>
           {p.stock != null ? <p className={p.stock ? "muted" : "field-error"}>{p.stock ? `${p.stock.toLocaleString("en")} in stock` : "Out of stock"}</p> : null}
@@ -44,7 +45,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           {own ? <p className="muted">This is your product. <Link href={`/workspace/listings/${p.id}`}>Edit</Link></p> : null}
           {p.priceMinor && (p.stock == null || p.stock > 0) ? (
             <ProductOrderForm productId={p.id} priceMinor={p.priceMinor} currency={p.currency} unitLabel={p.unitLabel} minQty={p.minQty} stock={p.stock}
-              depositBps={settings?.depositBps ?? 10000} canOrder={!!s && !own} signInHref={`/sign-in?next=/products/${p.id}`} />
+              offer={parseOffer(p.offer)} depositBps={settings?.depositBps ?? 10000} canOrder={!!s && !own} signInHref={`/sign-in?next=/products/${p.id}`} />
           ) : <p className="muted">{p.priceMinor ? "Out of stock." : "No price listed."} <Link href={s ? `/messages?to=${p.orgId}` : "/sign-in"}>Message {seller.name}</Link></p>}
         </aside>
       </div>

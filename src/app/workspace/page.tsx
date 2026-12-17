@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Notice } from "@/components/ui";
-import { ACCOUNT, CAN_POST, canPublish, hasListings, OPPORTUNITY, opportunityKinds } from "@/lib/accounts";
+import { ACCOUNT, CAN_POST, canPublish, hasListings, OPPORTUNITY, bidKindsFor } from "@/lib/accounts";
 import { emailConfirmationRequired, requireSession } from "@/lib/auth";
 import { listPosts } from "@/lib/data/feed";
 import { listProducts } from "@/lib/data/misc";
@@ -13,9 +13,9 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const s = await requireSession();
   const sp = await searchParams;
   const kind = s.org.kind;
-  const bidKinds = opportunityKinds.filter((k) => OPPORTUNITY[k].bidders === kind);
+  const bidKinds = bidKindsFor(kind);
   const [posted, sent, matched, me, posts, products] = await Promise.all([
-    CAN_POST[kind].length ? postedBy(s.org.id) : [], bidKinds.length ? bidsBy(s.org.id) : [], matchedFor(s.org.id, bidKinds, 6),
+    CAN_POST[kind].length ? postedBy(s.org.id) : [], bidKinds.length ? bidsBy(s.org.id) : [], matchedFor(s.org.id, kind, 6),
     orgBySlug(s.org.slug), canPublish(kind) ? listPosts({ orgId: s.org.id, limit: 50 }) : [], hasListings(kind) ? listProducts({ orgId: s.org.id }) : [],
   ]);
   const openPosted = posted.filter((p) => isOpen(p.op) || p.op.status === "closed");

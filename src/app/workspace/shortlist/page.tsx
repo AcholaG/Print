@@ -6,14 +6,14 @@ import { requireSession } from "@/lib/auth";
 import { categoryLabels } from "@/lib/categories";
 import { canShortlist, shortlistOf } from "@/lib/data/shortlists";
 
-/** A corporate client's shortlist: preferred printing businesses it can invite to invite-only tenders. */
+/** A corporate client's shortlist: preferred printers and suppliers it can invite to invite-only tenders. */
 export default async function ShortlistPage() {
   const s = await requireSession();
   if (!canShortlist(s.org.kind)) return <><PageHead title="Shortlist" /><p className="muted">Shortlists are for corporate clients.</p></>;
   const rows = await shortlistOf(s.org.id);
   return (
     <>
-      <PageHead title="Shortlist" intro="Printing businesses you prefer or have prequalified. Invite them to invite-only tenders. Only your organization sees this list."
+      <PageHead title="Shortlist" intro="Printers and suppliers you prefer or have prequalified. Invite them to invite-only tenders. Only your organization sees this list."
         action={<Link className="btn" href="/workspace/requests/new?kind=tender">New tender</Link>} />
       {rows.length ? (
         <ul className="ws-list shortlist">{rows.map(({ org, ...rep }) => (
@@ -29,8 +29,8 @@ export default async function ShortlistPage() {
       ) : (
         <section className="ws-panel">
           <p>Your shortlist is empty.</p>
-          <p className="muted">Open a printing business’s profile and choose <b>Add to shortlist</b>. Then, when you post a tender, choose <b>Invite only</b> and pick who can see it and bid.</p>
-          <p><Link className="btn" href="/companies?tab=printer">Find printing businesses</Link></p>
+          <p className="muted">Open a printer’s or supplier’s profile and choose <b>Add to shortlist</b>. Then, when you post a tender, choose <b>Invite only</b> and pick who can see it and bid.</p>
+          <p><Link className="btn" href="/companies?tab=printer">Find printing businesses</Link> <Link className="secondary" href="/companies?tab=supplier">Find suppliers</Link></p>
         </section>
       )}
     </>

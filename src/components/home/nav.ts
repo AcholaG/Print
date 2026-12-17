@@ -14,6 +14,7 @@ export const MAIN_LINKS: TopLink[] = [
   { label: "For Suppliers", children: [
     { href: "/suppliers", label: "Supplier Marketplace" },
     { href: "/suppliers?tab=requests", label: "Find Supply Requests" },
+    { href: "/tenders?audience=supplier", label: "Supply Tenders" },
     { href: "/sign-up?type=supplier", label: "List as a Supplier" },
   ] },
 ];

@@ -25,7 +25,7 @@ export function ServiceCard({ row, showSeller = true }: { row: ServiceRow; showS
   );
 }
 
-type ProductRow = { product: { id: string; title: string; category: string; priceMinor: number | null; currency: string; unitLabel: string; stock: number | null; photoKey: string | null }; seller: { name: string; location: string; verifiedAt: Date | null } };
+type ProductRow = { product: { id: string; title: string; category: string; priceMinor: number | null; currency: string; unitLabel: string; stock: number | null; photoKey: string | null; offer?: unknown }; seller: { name: string; location: string; verifiedAt: Date | null } };
 
 /** A store product: photo, name, supplier, price per unit and stock. */
 export function ProductCard({ row, showSeller = true }: { row: ProductRow; showSeller?: boolean }) {
@@ -40,7 +40,7 @@ export function ProductCard({ row, showSeller = true }: { row: ProductRow; showS
       </div>
       <b className="buy-card-title">{p.title}</b>
       {showSeller ? <span className="buy-card-seller">{seller.name}{seller.verifiedAt ? <BadgeCheck size={13} aria-label="Verified" /> : null} · {seller.location.split(",")[0]}</span> : <span className="buy-card-seller">{p.category}</span>}
-      <span className="buy-card-price">{p.priceMinor ? <><b>{money(p.currency, p.priceMinor)}</b> <small>per {p.unitLabel}</small></> : <small>Price on request</small>}</span>
+      <span className="buy-card-price">{p.priceMinor ? <>{p.offer ? <small>From </small> : null}<b>{money(p.currency, p.priceMinor)}</b> <small>per {p.unitLabel}</small></> : <small>Price on request</small>}</span>
       {p.stock != null ? <span className="buy-card-meta">{p.stock ? `${p.stock.toLocaleString("en")} in stock` : "Out of stock"}</span> : null}
       <span className="buy-card-cta">{p.priceMinor ? "Order" : "View"}</span>
     </Link>

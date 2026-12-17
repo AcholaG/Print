@@ -4,7 +4,7 @@ import { ChevronRight, Layers, MessageCircle, Send, ThumbsUp } from "lucide-reac
 import { Avatar, Reputation } from "@/components/ui";
 import { ReportButton, SaveButton } from "./Buttons";
 import { addComment, toggleReaction } from "@/app/actions/network";
-import { ACCOUNT, OPPORTUNITY, POST_KINDS, type OrgKind } from "@/lib/accounts";
+import { ACCOUNT, OPPORTUNITY, eligibleBidder, POST_KINDS, type OrgKind } from "@/lib/accounts";
 import { formatDate, money, plural, timeAgo } from "@/lib/format";
 import type { FeedPost } from "@/lib/data/feed";
 import type { Reputation as Rep } from "@/lib/data/orgs";
@@ -54,7 +54,7 @@ export function PostCard({ p, viewer, saved, back }: { p: FeedPost; viewer: View
   );
 }
 
-type OppRow = { op: { id: string; title: string; kind: keyof typeof OPPORTUNITY; orgId: string; location: string; specifications: string; quantity: string; closesOn: string; budgetMinor: number | null; currency: string; status: string; source: string }; owner: { name: string; slug: string } };
+type OppRow = { op: { id: string; title: string; kind: keyof typeof OPPORTUNITY; tenderAudience: "printer" | "supplier"; orgId: string; location: string; specifications: string; quantity: string; closesOn: string; budgetMinor: number | null; currency: string; status: string; source: string }; owner: { name: string; slug: string } };
 
 export function OpportunityCard({ row: { op, owner }, viewer, saved, back }: { row: OppRow; viewer: Viewer; saved?: boolean; back: string }) {
   const mine = viewer?.orgId === op.orgId;
@@ -74,7 +74,7 @@ export function OpportunityCard({ row: { op, owner }, viewer, saved, back }: { r
         <span><b>Budget</b>{op.budgetMinor ? money(op.currency, op.budgetMinor) : "Open to quotations"}</span>
       </div>
       <div className="split">
-        <span className="small muted">{ACCOUNT[meta.bidders].plural} can {meta.bidLabel === "bid" ? "bid" : "quote"}</span>
+        <span className="small muted">{ACCOUNT[eligibleBidder(op.kind, op.tenderAudience)].plural} can {meta.bidLabel === "bid" ? "bid" : "quote"}</span>
         <Link className={mine ? "secondary" : "primary"} href={mine ? `/workspace/requests/${op.id}` : `/opportunities/${op.id}`}>{mine ? "Compare quotations" : "View"} <ChevronRight size={16} /></Link>
       </div>
     </article>

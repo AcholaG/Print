@@ -1,4 +1,5 @@
 "use client";
+import { minQuantityOf, tierFor, variantKey, variantsOf, type ProductOffer } from "@/lib/catalogue";
 import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { placeProductOrder, placeServiceOrder } from "@/app/actions/orders";
@@ -158,23 +159,36 @@ export function ServiceOrderForm({ serviceId, template: t, pricing: p, currency,
 }
 
 /** Order a supplier's product: quantity, delivery, notes. */
-export function ProductOrderForm({ productId, priceMinor, currency, unitLabel, minQty, stock, depositBps, canOrder, signInHref }: {
-  productId: string; priceMinor: number; currency: string; unitLabel: string; minQty: number; stock: number | null; depositBps: number; canOrder: boolean; signInHref: string;
+export function ProductOrderForm({ productId, priceMinor, currency, unitLabel, minQty, stock, depositBps, canOrder, signInHref, offer }: {
+  productId: string; priceMinor: number; currency: string; unitLabel: string; minQty: number; stock: number | null; depositBps: number; canOrder: boolean; signInHref: string; offer?: ProductOffer | null;
 }) {
   const [state, action] = useActionState(placeProductOrder, undefined);
-  const [qty, setQty] = useState(String(minQty));
+  const variants = variantsOf(offer ?? null);
+  const [variant, setVariant] = useState(variants[0]?.key ?? "");
+  const least = offer ? minQuantityOf(offer, variant) : minQty;
+  const [qty, setQty] = useState(String(Number.isFinite(least) ? least : 1));
   const n = whole(qty);
-  const total = n * priceMinor;
+  const tier = offer ? tierFor(offer, variant, n) : null;
+  const unit = offer ? tier?.unitPriceMinor ?? 0 : priceMinor;
+  const total = n * unit;
+  const ladder = (offer?.tiers ?? []).filter((t) => variantKey(t) === variant).sort((a, b) => a.minQuantity - b.minQuantity);
   return (
     <form action={action} className="form order-form">
       <FormError error={state?.error} />
       <input type="hidden" name="productId" value={productId} />
-      <Field label={`Quantity (${unitLabel}s)`} hint={`${minQty > 1 ? `Minimum ${minQty}. ` : ""}${stock != null ? `${stock} in stock.` : ""}`}><input type="number" name="quantity" min={minQty} max={stock ?? undefined} value={qty} onChange={(ev) => setQty(ev.target.value)} /></Field>
+      {variants.length ? (
+        <Field label="Size and grade"><select name="variant" value={variant} onChange={(ev) => setVariant(ev.target.value)}>{variants.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select></Field>
+      ) : null}
+      {ladder.length ? (
+        <ul className="tier-ladder">{ladder.map((t) => <li key={t.minQuantity} className={tier === t ? "on" : undefined}><span>{t.channel === "wholesale" ? "Wholesale" : "Retail"}, from {t.minQuantity.toLocaleString("en")}</span><b>{money(currency, t.unitPriceMinor)}</b></li>)}</ul>
+      ) : null}
+      <Field label={`Quantity (${unitLabel}s)`} hint={`${least > 1 ? `Minimum ${least}. ` : ""}${stock != null ? `${stock} in stock.` : ""}`}><input type="number" name="quantity" min={Number.isFinite(least) ? least : 1} max={stock ?? undefined} value={qty} onChange={(ev) => setQty(ev.target.value)} /></Field>
       <DeliveryFields errors={state?.errors ?? {}} />
       <div className="order-summary">
-        <p><span>{n.toLocaleString("en")} × {money(currency, priceMinor)}</span><b>{money(currency, total)}</b></p>
+        {offer && !tier && n ? <p className="field-error">Below the minimum for this size and grade.</p> : null}
+        <p><span>{n.toLocaleString("en")} × {money(currency, unit)}</span><b>{money(currency, total)}</b></p>
         <p className="order-total"><span>Total</span><b>{money(currency, total)}</b></p>
-        {n ? <Due total={total} currency={currency} depositBps={depositBps} /> : null}
+        {n && total ? <Due total={total} currency={currency} depositBps={depositBps} /> : null}
       </div>
       {canOrder ? <Submit>Place order</Submit> : <Link className="primary" href={signInHref}>Sign in to order</Link>}
     </form>

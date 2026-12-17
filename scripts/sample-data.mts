@@ -1,4 +1,5 @@
 // Fictional fixtures for a dedicated local Printopia demo database.
+import type { ProductOffer } from "../src/lib/catalogue.ts";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir } from "node:fs/promises";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -50,18 +51,20 @@ const posts: { org: string; kind: typeof schema.posts.$inferInsert.kind; body: s
   { org: "eastland-retail-group", kind: "announcement", body: "We are collecting production schedules and paper specifications for the next retail packaging run. See our open tender for the quantities." },
 ];
 
-const opportunities: ({ key: string; org: string; days: number } & Pick<typeof schema.opportunities.$inferInsert, "kind" | "title" | "quantity" | "specifications" | "location" | "currency" | "visibility" | "status" | "completedAt">)[] = [
+const opportunities: ({ key: string; org: string; days: number } & Pick<typeof schema.opportunities.$inferInsert, "kind" | "title" | "quantity" | "specifications" | "location" | "currency" | "visibility" | "tenderAudience" | "status" | "completedAt">)[] = [
   { key: "boxes", org: "eastland-retail-group", kind: "print_job", title: "2,000 branded takeaway boxes", quantity: "2,000 boxes", location: "Nairobi, Kenya", currency: "KES", days: 14, specifications: "Two sizes, single-colour exterior print on food-grade kraft board. Include a dieline, a physical sample and delivery." },
   { key: "books", org: "amina-sample-author", kind: "print_job", title: "500 A5 paperback books", quantity: "500 copies", location: "Nairobi, Kenya", currency: "KES", days: 21, specifications: "240 black-and-white pages, full-colour matte cover and perfect binding. Quote a physical proof and delivery separately." },
   { key: "bags", org: "eastland-retail-group", kind: "tender", title: "Branded retail shopping bags", quantity: "20,000 bags", location: "Kampala, Uganda", currency: "UGX", days: 28, specifications: "Quote three sizes of printed paper bags. Provide paper weight, handle specification, staged delivery and a sample schedule." },
   { key: "labels", org: "eastland-retail-group", kind: "tender", title: "5,000 waterproof product labels", quantity: "5,000 labels", location: "Mombasa, Kenya", currency: "KES", days: 17, specifications: "Full-colour roll labels for chilled jars. Specify permanent adhesive and winding direction." },
   { key: "invited", org: "eastland-retail-group", kind: "tender", title: "Store display signage pilot", quantity: "30 sets", location: "Kampala, Uganda", currency: "UGX", days: 12, visibility: "invited", specifications: "Quote one proof and sets of counter cards and shelf strips for six shops." },
+  { key: "supply-tender", org: "eastland-retail-group", kind: "tender", tenderAudience: "supplier", title: "Quarterly paper and carton board supply", quantity: "600 reams and 200 sheets", location: "Nairobi, Kenya", currency: "KES", days: 18, specifications: "Supply four monthly batches of coated paper and kraft carton board. Include delivery terms and lead time." },
   { key: "paper", org: "miale-print-studio", kind: "supply_request", title: "Coated art paper, 150 and 250 gsm", quantity: "80 reams", location: "Nairobi, Kenya", currency: "KES", days: 9, specifications: "Quote both weights. Include availability, grain direction, pack sizes and delivery." },
   { key: "trade", org: "kijani-carton-works", kind: "trade_printing", title: "Overflow print run for instruction leaflets", quantity: "8,000 leaflets", location: "Mombasa, Kenya", currency: "KES", days: 11, specifications: "Double-sided A6 on 120 gsm stock. Include trimming, packing and your earliest dispatch date." },
   { key: "programme", org: "amina-sample-author", kind: "print_job", title: "Launch event programmes", quantity: "300 copies", location: "Nairobi, Kenya", currency: "KES", days: -30, status: "awarded", completedAt: new Date(Date.now() - 864_000_000), specifications: "Completed sample order for folded event programmes." },
 ];
 
-const quotations = [
+const quotations: { op: string; org: string; currency: string; amountMinor: number; regularAmountMinor?: number; leadTimeDays: number; details: string }[] = [
+  { op: "supply-tender", org: "soko-paper-and-board", currency: "KES", amountMinor: 66_000_000, regularAmountMinor: 70_000_000, leadTimeDays: 5, details: "Promotional price includes consolidated monthly delivery in Nairobi." },
   { op: "boxes", org: "kijani-carton-works", currency: "KES", amountMinor: 9_750_000, leadTimeDays: 10, details: "Includes a board sample and pre-production proof." },
   { op: "books", org: "miale-print-studio", currency: "KES", amountMinor: 11_200_000, leadTimeDays: 12, details: "Includes one physical proof and delivery in Nairobi." },
   { op: "bags", org: "kijani-carton-works", currency: "UGX", amountMinor: 2_260_000_000, leadTimeDays: 20, details: "Includes two scheduled dispatches to Kampala." },
@@ -71,8 +74,14 @@ const quotations = [
 ];
 
 // Store products. Prices are fictional demo values in KES cents.
-const products: { org: string; title: string; category: string; description: string; priceMinor?: number; unitLabel?: string; stock?: number; minQty?: number }[] = [
-  { org: "soko-paper-and-board", title: "Coated art paper sheets", category: "Paper & substrates", description: "Full sheets and cut sizes in 150 gsm or 250 gsm.", priceMinor: 1_250_000, unitLabel: "ream", stock: 120, minQty: 2 },
+const products: { org: string; title: string; category: string; description: string; priceMinor?: number; unitLabel?: string; stock?: number; minQty?: number; offer?: ProductOffer }[] = [
+  { org: "soko-paper-and-board", title: "Coated art paper sheets", category: "Paper & substrates", description: "Full sheets and cut sizes in 150 gsm or 250 gsm. Wholesale prices from 50 reams.", priceMinor: 1_100_000, unitLabel: "ream", stock: 400, minQty: 1,
+    offer: { tiers: [
+      { channel: "retail", size: "SRA3", grade: "150 gsm", minQuantity: 1, unitPriceMinor: 1_250_000 },
+      { channel: "wholesale", size: "SRA3", grade: "150 gsm", minQuantity: 50, unitPriceMinor: 1_100_000 },
+      { channel: "retail", size: "SRA3", grade: "250 gsm", minQuantity: 1, unitPriceMinor: 1_650_000 },
+      { channel: "wholesale", size: "SRA3", grade: "250 gsm", minQuantity: 50, unitPriceMinor: 1_480_000 },
+    ] } },
   { org: "soko-paper-and-board", title: "Kraft folding carton board", category: "Packaging materials", description: "Ask for sheet sizes, board weight and a folding sample.", priceMinor: 450_000, unitLabel: "pack of 100", stock: 60 },
   { org: "harbour-press-parts", title: "Press maintenance service", category: "Technical services", description: "Inspection, servicing and replacement parts for production presses.", priceMinor: 1_800_000, unitLabel: "visit" },
   { org: "miale-print-studio", title: "Short-run book printing and binding", category: "Other", description: "A5 and A4 books with physical proofing, laminated covers and perfect binding." },
@@ -137,7 +146,7 @@ try {
       await tx.insert(schema.reviews).values({ opportunityId: opportunityId("programme"), reviewerOrgId: orgId("amina-sample-author"), revieweeOrgId: orgId("miale-print-studio"), rating: 5, body: "The fold and finish matched the proof. Delivery was on time." });
     }
     for (const { org, ...product } of products) {
-      const store = { priceMinor: product.priceMinor ?? null, unitLabel: product.unitLabel ?? "piece", stock: product.stock ?? null, minQty: product.minQty ?? 1 };
+      const store = { priceMinor: product.priceMinor ?? null, unitLabel: product.unitLabel ?? "piece", stock: product.stock ?? null, minQty: product.minQty ?? 1, offer: product.offer ?? null };
       await tx.insert(schema.products).values({ ...product, ...store, id: id(`product:${product.title}`), orgId: orgId(org) })
         .onConflictDoUpdate({ target: schema.products.id, set: store });
     }

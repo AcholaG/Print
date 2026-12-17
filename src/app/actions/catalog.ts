@@ -8,7 +8,8 @@ import { currencies, hasListings, productCategories } from "@/lib/accounts";
 import { requireSession } from "@/lib/auth";
 import { combos, fromPrice, offered, optKey, pricingSchema, type Pricing } from "@/lib/catalog/pricing";
 import { templateById } from "@/lib/catalog/templates";
-import { fieldErrors, values, type FormState } from "@/lib/forms";
+import { tierSchema, variantKey, variantLabel, type PriceTier } from "@/lib/catalogue";
+import { fieldErrors, priceMinor, values, type FormState } from "@/lib/forms";
 import { gateWrite } from "@/lib/gate";
 import { filesFrom, ImageError, saveImage } from "@/lib/media";
 import { canManage } from "@/lib/team";
@@ -156,13 +157,27 @@ export async function saveProduct(_: FormState, form: FormData): Promise<FormSta
   const stock = int(v.stock), minQty = int(v.minQty) ?? 1;
   if (stock != null && (!Number.isInteger(stock) || stock < 0)) errors.stock = "Enter a whole number, or leave it empty if you don't track stock.";
   if (!Number.isInteger(minQty) || minQty < 1) errors.minQty = "Enter 1 or more.";
+  // Retail/wholesale tiers: a row counts once it has a quantity or a price; both are then required.
+  const tiers: PriceTier[] = [];
+  for (let i = 0; i < 8; i++) {
+    for (const k of ["ch", "size", "grade", "min", "price"]) v[`t${i}${k}`] = String(form.get(`t${i}${k}`) ?? "").trim();
+    if (!v[`t${i}min`] && !v[`t${i}price`]) continue;
+    const t = tierSchema.safeParse({ channel: v[`t${i}ch`], size: v[`t${i}size`], grade: v[`t${i}grade`], minQuantity: Number(v[`t${i}min`]), unitPriceMinor: priceMinor(v[`t${i}price`]) });
+    if (!t.success) { errors.tiers = `Price tier ${i + 1}: enter a whole “from” quantity of 1 or more and a unit price above zero.`; continue; }
+    if (tiers.some((x) => variantKey(x) === variantKey(t.data) && x.minQuantity === t.data.minQuantity)) { errors.tiers = `Two tiers for ${variantLabel(t.data)} start at ${t.data.minQuantity}.`; continue; }
+    tiers.push(t.data);
+  }
   if (Object.keys(errors).length || !p.success) return { errors, values: v };
   let photoKey: string | undefined;
   const [photo] = filesFrom(form, "photo");
   if (photo) {
     try { photoKey = await saveImage(photo, "catalog"); } catch (e) { if (e instanceof ImageError) return { errors: { photo: e.message }, values: v }; throw e; }
   }
-  const row = { ...p.data, priceMinor: price, stock, minQty, active: form.get("active") !== "0", ...(photoKey ? { photoKey } : {}) };
+  // With tiers, the listed price is the lowest unit price (the card's "from" price) and the minimum is the smallest tier.
+  const offer = tiers.length ? { tiers } : null;
+  const listed = offer ? Math.min(...tiers.map((t) => t.unitPriceMinor)) : price;
+  const minimum = offer ? Math.min(...tiers.map((t) => t.minQuantity)) : minQty;
+  const row = { ...p.data, priceMinor: listed, stock, minQty: minimum, offer, active: form.get("active") !== "0", ...(photoKey ? { photoKey } : {}) };
   const id = uuid.safeParse(v.id);
   if (id.success) {
     const done = await db.update(schema.products).set(row).where(and(eq(schema.products.id, id.data), eq(schema.products.orgId, s.org.id))).returning({ id: schema.products.id });

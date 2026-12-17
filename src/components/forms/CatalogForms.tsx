@@ -1,5 +1,6 @@
 "use client";
 import { useActionState } from "react";
+import type { ProductOffer } from "@/lib/catalogue";
 import { saveProduct, saveService } from "@/app/actions/catalog";
 import { currencies, productCategories } from "@/lib/accounts";
 import { combos, fromLabel, optKey, type Pricing } from "@/lib/catalog/pricing";
@@ -116,7 +117,7 @@ export function ServiceForm({ template: t, existing }: { template: Template; exi
   );
 }
 
-type ExistingProduct = { id: string; title: string; category: string; description: string; unitLabel: string; currency: string; priceMinor: number | null; stock: number | null; minQty: number; active: boolean };
+type ExistingProduct = { id: string; title: string; category: string; description: string; unitLabel: string; currency: string; priceMinor: number | null; stock: number | null; minQty: number; active: boolean; offer?: ProductOffer | null };
 
 export function ProductForm({ existing }: { existing?: ExistingProduct }) {
   const [state, action] = useActionState(saveProduct, undefined);
@@ -131,9 +132,26 @@ export function ProductForm({ existing }: { existing?: ExistingProduct }) {
       <Field label="Category" error={e.category}><select name="category" defaultValue={val("category", existing?.category ?? productCategories[0])}>{productCategories.map((c) => <option key={c}>{c}</option>)}</select></Field>
       <Field label="Description" error={e.description}><textarea name="description" rows={4} maxLength={1500} required defaultValue={val("description", existing?.description ?? "")} /></Field>
       <div className="form-row">
-        <Field label="Price per unit" error={e.price} hint="Leave empty to list without a price (buyers then message you)."><input name="price" inputMode="decimal" defaultValue={val("price", amount(existing?.priceMinor))} /></Field>
+        <Field label="Price per unit" error={e.price} hint="Leave empty to list without a price (buyers then message you), or use the price tiers below."><input name="price" inputMode="decimal" defaultValue={val("price", amount(existing?.priceMinor))} /></Field>
         <Field label="Unit" error={e.unitLabel} hint="ream, roll, kg, box, piece…"><input name="unitLabel" maxLength={30} defaultValue={val("unitLabel", existing?.unitLabel ?? "piece")} /></Field>
       </div>
+      <fieldset className="price-tiers">
+        <legend>Retail and wholesale prices (optional)</legend>
+        <p className="muted small">Price by size and grade, and from a minimum quantity, e.g. retail from 1 ream, wholesale from 50 reams. Buyers pick a size and grade; the price is the highest tier their quantity reaches. Leave empty to use the single price above.</p>
+        {e.tiers ? <p className="field-error">{e.tiers}</p> : null}
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+          const t = existing?.offer?.tiers[i];
+          return (
+            <div className="tier-row" key={i}>
+              <select name={`t${i}ch`} aria-label="Channel" defaultValue={val(`t${i}ch`, t?.channel ?? "retail")}><option value="retail">Retail</option><option value="wholesale">Wholesale</option></select>
+              <input name={`t${i}size`} aria-label="Size" placeholder="Size, e.g. A4" maxLength={80} defaultValue={val(`t${i}size`, t?.size ?? "")} />
+              <input name={`t${i}grade`} aria-label="Grade" placeholder="Grade, e.g. 80 gsm" maxLength={80} defaultValue={val(`t${i}grade`, t?.grade ?? "")} />
+              <input name={`t${i}min`} aria-label="From quantity" type="number" min={1} placeholder="From qty" defaultValue={val(`t${i}min`, t ? String(t.minQuantity) : "")} />
+              <input name={`t${i}price`} aria-label="Unit price" inputMode="decimal" placeholder="Unit price" defaultValue={val(`t${i}price`, t ? amount(t.unitPriceMinor) : "")} />
+            </div>
+          );
+        })}
+      </fieldset>
       <div className="form-row">
         <Field label="Currency" error={e.currency}><select name="currency" defaultValue={val("currency", existing?.currency ?? "KES")}>{currencies.map((c) => <option key={c}>{c}</option>)}</select></Field>
         <Field label="Minimum order (units)" error={e.minQty}><input name="minQty" type="number" min={1} defaultValue={val("minQty", String(existing?.minQty ?? 1))} /></Field>

@@ -15,7 +15,7 @@ const back = (form: FormData, fallback: string) => {
   return to.startsWith("/") && !to.startsWith("//") ? to : fallback;
 };
 
-/** Add a printing business to the organization's shortlist, or take it off. Any member of a corporate client may. */
+/** Add a printer or supplier to the organization's shortlist, or take it off. Any member of a corporate client may. */
 export async function toggleShortlist(form: FormData) {
   const s = await requireSession();
   const target = uuid.safeParse(form.get("orgId"));
@@ -23,9 +23,9 @@ export async function toggleShortlist(form: FormData) {
   if (form.get("remove") === "1") {
     await db.delete(schema.shortlists).where(and(eq(schema.shortlists.orgId, s.org.id), eq(schema.shortlists.memberOrgId, target.data)));
   } else {
-    // Only active printing businesses can be shortlisted: checked in the same statement.
+    // Only active printers or suppliers can be shortlisted: checked in the same statement.
     await db.execute(sql`insert into shortlists (org_id, member_org_id)
-      select ${s.org.id}, id from organizations where id = ${target.data} and kind = 'printer' and suspended_at is null
+      select ${s.org.id}, id from organizations where id = ${target.data} and kind in ('printer', 'supplier') and suspended_at is null
       on conflict do nothing`);
   }
   revalidatePath("/workspace/shortlist");
@@ -44,7 +44,7 @@ export async function inviteToTender(form: FormData) {
   const rows = (await db.execute(sql`insert into opportunity_invitations (opportunity_id, org_id, invited_by)
     select o.id, sl.member_org_id, ${s.user.id} from opportunities o
       join shortlists sl on sl.org_id = o.org_id and sl.member_org_id in (${sql.join(ids.map((x) => sql`${x}`), sql`, `)})
-      join organizations m on m.id = sl.member_org_id and m.kind = 'printer' and m.suspended_at is null
+      join organizations m on m.id = sl.member_org_id and m.kind::text = o.tender_audience::text and m.suspended_at is null
     where o.id = ${id} and o.org_id = ${s.org.id} and o.kind = 'tender' and o.status = 'open' and o.closes_on >= ${today()}
     on conflict do nothing
     returning org_id, (select title from opportunities where id = ${id}) as title, (select closes_on::text from opportunities where id = ${id}) as closes_on`)).rows as { org_id: string; title: string; closes_on: string }[];

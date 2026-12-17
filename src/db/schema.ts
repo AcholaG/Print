@@ -13,6 +13,8 @@ export const opportunityKind = pgEnum("opportunity_kind", ["print_job", "tender"
 export const opportunityStatus = pgEnum("opportunity_status", ["open", "closed", "awarded", "cancelled"]);
 // Public: listed on the network for every eligible business. Invited: only the invited businesses see it and may bid.
 export const opportunityVisibility = pgEnum("opportunity_visibility", ["public", "invited"]);
+// Who may bid on a tender: printing businesses (default) or suppliers.
+export const tenderAudience = pgEnum("tender_audience", ["printer", "supplier"]);
 export const bidStatus = pgEnum("bid_status", ["submitted", "withdrawn", "awarded", "not_selected"]);
 export const postKind = pgEnum("post_kind", ["update", "portfolio", "announcement"]);
 export const savedType = pgEnum("saved_type", ["post", "opportunity"]);
@@ -132,6 +134,7 @@ export const opportunities = pgTable("opportunities", {
   budgetMinor: bigint("budget_minor", { mode: "number" }),
   closesOn: date("closes_on").notNull(),
   status: opportunityStatus("status").notNull().default("open"),
+  tenderAudience: tenderAudience("tender_audience").notNull().default("printer"),
   visibility: opportunityVisibility("visibility").notNull().default("public"),
   awardedBidId: uuid("awarded_bid_id"),
   // Set by the buyer once the awarded work is delivered; unlocks the review.
@@ -153,13 +156,15 @@ export const bids = pgTable("bids", {
   orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   submittedBy: uuid("submitted_by").references(() => users.id, { onDelete: "set null" }),
   amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+  // A supplier's standard price when amount_minor is a promotional price (always higher than the promotion).
+  regularAmountMinor: bigint("regular_amount_minor", { mode: "number" }),
   currency: text("currency").notNull(),
   leadTimeDays: integer("lead_time_days").notNull(),
   details: text("details").notNull(),
   status: bidStatus("status").notNull().default("submitted"),
   createdAt: created(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex("bids_one_per_org").on(t.opportunityId, t.orgId), index("bids_org").on(t.orgId)]);
+}, (t) => [check("bids_promotion_below_regular", sql`${t.regularAmountMinor} is null or (${t.amountMinor} > 0 and ${t.regularAmountMinor} > ${t.amountMinor})`), uniqueIndex("bids_one_per_org").on(t.opportunityId, t.orgId), index("bids_org").on(t.orgId)]);
 
 // Businesses invited to bid on an opportunity (invite-only tenders; an invitation to a public one is a nudge).
 export const opportunityInvitations = pgTable("opportunity_invitations", {
@@ -189,6 +194,8 @@ export const products = pgTable("products", {
   // null: stock not tracked. Otherwise reduced atomically when an order is paid.
   stock: integer("stock"),
   minQty: integer("min_qty").notNull().default(1),
+  // Optional retail/wholesale price tiers by size and grade (lib/catalogue.ts); when set they replace price_minor.
+  offer: jsonb("offer"),
   photoKey: text("photo_key"),
   active: boolean("active").notNull().default(true),
   createdAt: created(),

@@ -4,7 +4,8 @@ import { Notice } from "@/components/ui";
 import { PageHead } from "@/components/workspace/PageHead";
 import { awardBid, completeOpportunity, setOpportunityStatus } from "@/app/actions/network";
 import { ReviewForm } from "@/components/forms/WorkForms";
-import { ACCOUNT, OPPORTUNITY } from "@/lib/accounts";
+import { ACCOUNT, eligibleBidder, OPPORTUNITY } from "@/lib/accounts";
+import { BidPrice } from "@/components/BidPrice";
 import { requireSession } from "@/lib/auth";
 import { bidsForOwner, invitationsFor, isOpen, opportunity, reviewFor } from "@/lib/data/opportunities";
 import { canShortlist, shortlistOf } from "@/lib/data/shortlists";
@@ -22,7 +23,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
   const [quotes, review, invitations, shortlist] = await Promise.all([bidsForOwner(op.id, s.org.id), op.completedAt ? reviewFor(op.id) : null,
     canInvite ? invitationsFor(op.id) : [], canInvite && isOpen(op) ? shortlistOf(s.org.id) : []]);
   const invitedIds = new Set(invitations.map((i) => i.org.id));
-  const toInvite = shortlist.filter(({ org }) => !invitedIds.has(org.id));
+  const toInvite = shortlist.filter(({ org }) => org.kind === op.tenderAudience && !invitedIds.has(org.id));
   const winner = quotes.find((q) => q.bid.id === op.awardedBidId);
   const meta = OPPORTUNITY[op.kind];
   const lowest = quotes[0]?.bid.id;
@@ -34,7 +35,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
   return (
     <>
       <p className="crumbs"><Link href="/workspace/requests">Requests</Link> / {op.title}</p>
-      {sp.created ? <Notice>{op.visibility === "invited" ? `Posted. The businesses you invited have been notified; only they can see it.` : `Posted. ${ACCOUNT[meta.bidders].plural} can now see it and send ${meta.bidLabel}s.`}</Notice> : null}
+      {sp.created ? <Notice>{op.visibility === "invited" ? `Posted. The businesses you invited have been notified; only they can see it.` : `Posted. ${ACCOUNT[eligibleBidder(op.kind, op.tenderAudience)].plural} can now see it and send ${meta.bidLabel}s.`}</Notice> : null}
       {sp.invited ? <Notice>{Number(sp.invited) ? `Invited ${plural(Number(sp.invited), "more business", "more businesses")}. They have been notified.` : "Nobody new was invited."}</Notice> : null}
       {sp.awarded ? <Notice>Awarded. Message the winner to confirm the order, and mark the job completed when it is delivered.</Notice> : null}
       {sp.completed ? <Notice>Marked completed. It now counts towards {winner?.bidder.name ?? "the business"}’s jobs completed.</Notice> : null}
@@ -83,7 +84,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
               <div>{toInvite.map(({ org }) => <label key={org.id}><input type="checkbox" name="invite" value={org.id} /> {org.name} <span className="muted small">· {org.location.split(",")[0]}</span></label>)}</div>
               <button className="secondary">Send invitations</button>
             </form>
-          ) : isOpen(op) ? <p className="muted small">Everyone on your <Link href="/workspace/shortlist">shortlist</Link> is invited. Add businesses to it from their profiles.</p> : null}
+          ) : isOpen(op) ? <p className="muted small">Everyone eligible on your <Link href="/workspace/shortlist">shortlist</Link> is invited. Add businesses to it from their profiles.</p> : null}
         </section>
       ) : null}
       {canInvite && op.visibility === "public" && !invitations.length && toInvite.length ? (
@@ -105,7 +106,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
               <tbody>{quotes.map(({ bid, bidder }) => (
                 <tr key={bid.id} className={op.awardedBidId === bid.id ? "won" : ""}>
                   <th scope="row"><Link href={`/companies/${bidder.slug}`}>{bidder.name}</Link>{op.awardedBidId === bid.id ? <> <span className="badge ok">Awarded</span></> : null}</th>
-                  <td>{money(bid.currency, bid.amountMinor)}{bid.id === lowest && quotes.length > 1 ? <> <span className="ws-flag">Lowest</span></> : null}</td>
+                  <td><BidPrice bid={bid} />{bid.id === lowest && quotes.length > 1 ? <> <span className="ws-flag">Lowest</span></> : null}</td>
                   <td>{plural(bid.leadTimeDays, "day")}{bid.id === fastest && quotes.length > 1 ? <> <span className="ws-flag">Fastest</span></> : null}</td>
                   <td className="pre small">{bid.details}</td>
                   <td>{op.status === "open" || op.status === "closed" ? <form action={awardBid}><input type="hidden" name="id" value={op.id} /><input type="hidden" name="bidId" value={bid.id} /><button className="primary small">Award</button></form> : null}</td>
@@ -115,7 +116,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
           </div>
           {quotes.length > 1 ? <aside className="ws-insight"><b>Summary</b><p>Average {money(op.currency, average)}; the spread between highest and lowest is {money(op.currency, amounts[amounts.length - 1] - amounts[0])}. Worked out from the {meta.bidLabel}s above; the decision is yours.</p></aside> : null}
         </>
-      ) : <p className="muted">No {meta.bidLabel}s yet. They appear here as {ACCOUNT[meta.bidders].plural.toLowerCase()} respond.</p>}
+      ) : <p className="muted">No {meta.bidLabel}s yet. They appear here as {ACCOUNT[eligibleBidder(op.kind, op.tenderAudience)].plural.toLowerCase()} respond.</p>}
     </>
   );
 }

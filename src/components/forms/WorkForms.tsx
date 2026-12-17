@@ -51,7 +51,7 @@ export function PostForm({ kind, maxPhotos }: { kind: string; maxPhotos: number 
   );
 }
 
-type Shortlisted = { id: string; name: string; location: string; verified: boolean };
+type Shortlisted = { id: string; kind: string; name: string; location: string; verified: boolean };
 
 export function OpportunityForm({ kinds, kind, location, shortlist }: { kinds: OpportunityKind[]; kind: OpportunityKind; location: string; shortlist?: Shortlisted[] }) {
   const [state, action] = useActionState(createOpportunity, undefined);
@@ -59,22 +59,27 @@ export function OpportunityForm({ kinds, kind, location, shortlist }: { kinds: O
   const e = state?.errors ?? {};
   const [current, setCurrent] = useState<string>(v?.kind ?? kind);
   const [who, setWho] = useState<string>(v?.visibility ?? "public");
+  const [audience, setAudience] = useState<string>(v?.tenderAudience || "printer");
+  const eligible = shortlist?.filter((o) => o.kind === audience) ?? [];
   return (
     <form action={action} className="form ws-panel">
       <FormError error={state?.error} />
       <Field label="Type" error={e.kind}><select name="kind" value={current} onChange={(ev) => setCurrent(ev.target.value)}>{kinds.map((k) => <option key={k} value={k}>{OPPORTUNITY[k].label}</option>)}</select></Field>
+      {current === "tender" ? (
+        <Field label="Tender for" hint="Who can bid: printing businesses for printing work, or suppliers for paper, inks, machinery and services."><select name="tenderAudience" value={audience} onChange={(ev) => setAudience(ev.target.value)}><option value="printer">Printing businesses</option><option value="supplier">Suppliers</option></select></Field>
+      ) : <input type="hidden" name="tenderAudience" value="" />}
       {shortlist && current === "tender" ? (
         <fieldset className="who-bids">
           <legend>Who can bid</legend>
-          <label className={who === "public" ? "on" : ""}><input type="radio" name="visibility" value="public" checked={who === "public"} onChange={() => setWho("public")} /><span><b>Open tender</b><small className="muted">Listed on Printopia. Any printing business can see it and bid.</small></span></label>
+          <label className={who === "public" ? "on" : ""}><input type="radio" name="visibility" value="public" checked={who === "public"} onChange={() => setWho("public")} /><span><b>Open tender</b><small className="muted">Listed on Printopia. Any eligible business can see it and bid.</small></span></label>
           <label className={who === "invited" ? "on" : ""}><input type="radio" name="visibility" value="invited" checked={who === "invited"} onChange={() => setWho("invited")} /><span><b>Invite only</b><small className="muted">Not listed. Only the businesses you invite can see it and bid.</small></span></label>
-          {who === "invited" || shortlist.length ? (
+          {who === "invited" || eligible.length ? (
             <div className="who-bids-list">
               <p className="small"><b>{who === "invited" ? "Invite from your shortlist" : "Also invite from your shortlist (optional)"}</b></p>
               {e.invite ? <p className="field-error">{e.invite}</p> : null}
-              {shortlist.length ? shortlist.map((o) => (
+              {eligible.length ? eligible.map((o) => (
                 <label key={o.id}><input type="checkbox" name="invite" value={o.id} /><span>{o.name}<small className="muted"> · {o.location.split(",")[0]}{o.verified ? " · Verified" : ""}</small></span></label>
-              )) : <p className="muted small">Your shortlist is empty. Open a printing business’s profile and choose “Add to shortlist”, then come back. <Link href="/companies?tab=printer">Find printers</Link></p>}
+              )) : <p className="muted small">No {audience === "supplier" ? "suppliers" : "printing businesses"} on your shortlist yet. Open a profile and choose “Add to shortlist”, then come back. <Link href={`/companies?tab=${audience}`}>Find {audience === "supplier" ? "suppliers" : "printers"}</Link></p>}
             </div>
           ) : null}
         </fieldset>
@@ -95,7 +100,7 @@ export function OpportunityForm({ kinds, kind, location, shortlist }: { kinds: O
   );
 }
 
-export function BidForm({ opportunityId, currency, label, existing }: { opportunityId: string; currency: string; label: string; existing?: { amount: string; leadTimeDays: number; details: string } }) {
+export function BidForm({ opportunityId, currency, label, allowPromotion, existing }: { opportunityId: string; currency: string; label: string; allowPromotion?: boolean; existing?: { amount: string; promotionalAmount?: string; leadTimeDays: number; details: string } }) {
   const [state, action] = useActionState(submitBid, undefined);
   const v = state?.values;
   const e = state?.errors ?? {};
@@ -106,9 +111,10 @@ export function BidForm({ opportunityId, currency, label, existing }: { opportun
       <FormError error={state?.error} />
       <input type="hidden" name="opportunityId" value={opportunityId} />
       <div className="form-row">
-        <Field label={`Price (${currency})`} error={e.amount}><input name="amount" inputMode="decimal" required defaultValue={v?.amount ?? existing?.amount} /></Field>
+        <Field label={`Total price (${currency})`} error={e.amount}><input name="amount" inputMode="decimal" required defaultValue={v?.amount ?? existing?.amount} /></Field>
         <Field label="Lead time (days)" error={e.leadTimeDays}><input name="leadTimeDays" type="number" min={1} max={365} required defaultValue={v?.leadTimeDays ?? existing?.leadTimeDays} /></Field>
       </div>
+      {allowPromotion ? <Field label={`Promotional total (${currency}, optional)`} error={e.promotionalAmount} hint="Lower than your standard price. The buyer sees both and compares the promotional total."><input name="promotionalAmount" inputMode="decimal" defaultValue={v?.promotionalAmount ?? existing?.promotionalAmount} /></Field> : null}
       <Field label="Specifications and terms" error={e.details}><textarea name="details" rows={4} required defaultValue={v?.details ?? existing?.details} /></Field>
       <Submit>{existing ? "Update" : "Send"} {label}</Submit>
     </form>
