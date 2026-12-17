@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { BadgeCheck, Clock, Package, Printer } from "lucide-react";
 import type { ServiceRow } from "@/lib/catalog/data";
-import { UNIT_LABEL } from "@/lib/catalog/templates";
 import { money } from "@/lib/format";
 import { mediaUrl } from "@/lib/media-url";
 
 /** A printer's priced service, like a product card: photo, name, printer, "from" price, turnaround. */
 export function ServiceCard({ row, showSeller = true }: { row: ServiceRow; showSeller?: boolean }) {
-  const { service: x, template: t, seller, fromMinor } = row;
+  const { service: x, template: t, seller, fromMinor, fromLabel } = row;
   return (
     <Link className="buy-card" href={`/services/${x.id}`}>
       <div className="buy-card-img">
@@ -19,7 +18,7 @@ export function ServiceCard({ row, showSeller = true }: { row: ServiceRow; showS
       </div>
       <b className="buy-card-title">{x.title}</b>
       {showSeller ? <span className="buy-card-seller">{seller.name}{seller.verifiedAt ? <BadgeCheck size={13} aria-label="Verified" /> : null} · {seller.location.split(",")[0]}</span> : null}
-      <span className="buy-card-price">From <b>{money(x.currency, fromMinor)}</b> <small>{UNIT_LABEL[t.unit]}</small></span>
+      <span className="buy-card-price">{fromMinor != null ? <>From <b>{money(x.currency, fromMinor)}</b> <small>{fromLabel}</small></> : <small>Price on request</small>}</span>
       <span className="buy-card-meta"><Clock size={12} /> {x.leadTimeDays} day{x.leadTimeDays === 1 ? "" : "s"}{x.designFeeMinor != null ? " · design available" : ""}{x.sampleFeeMinor != null ? " · samples" : ""}</span>
       <span className="buy-card-cta">Price and order</span>
     </Link>

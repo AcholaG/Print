@@ -6,14 +6,13 @@ import { ServiceOrderForm } from "@/components/forms/OrderBuilder";
 import { Avatar } from "@/components/ui";
 import { getSession } from "@/lib/auth";
 import { serviceById } from "@/lib/catalog/data";
-import { UNIT_LABEL } from "@/lib/catalog/templates";
 import { money } from "@/lib/format";
 import { logoUrl, mediaUrl } from "@/lib/media-url";
 import { sellerSettings } from "@/lib/orders/orders";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const row = await serviceById((await params).id);
-  return row ? { title: `${row.service.title} by ${row.seller.name} | Printopia`, description: `${row.template.description} From ${money(row.service.currency, row.fromMinor)} ${UNIT_LABEL[row.template.unit]}.` } : {};
+  return row ? { title: `${row.service.title} by ${row.seller.name} | Printopia`, description: `${row.template.description}${row.fromMinor != null ? ` From ${money(row.service.currency, row.fromMinor)} ${row.fromLabel}.` : ""}` } : {};
 }
 
 /** A printer's service: choose options, see the price, upload a design or ask for one, and order. */
@@ -34,7 +33,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
             <img className="product-photo" src={mediaUrl(x.photoKey) ?? undefined} alt="" />
           ) : null}
           <h1>{x.title}</h1>
-          <p className="product-from">From <b>{money(x.currency, row.fromMinor)}</b> {UNIT_LABEL[t.unit]}</p>
+          {row.fromMinor != null ? <p className="product-from">From <b>{money(x.currency, row.fromMinor)}</b> {row.fromLabel}</p> : null}
           <Link className="product-seller" href={`/companies/${seller.slug}`}><Avatar name={seller.name} kind="printer" src={logoUrl(seller.logoKey)} /><span><b>{seller.name}</b><small className="muted">{seller.location}{seller.verifiedAt ? " · " : ""}{seller.verifiedAt ? <><BadgeCheck size={13} /> Verified</> : null}</small></span></Link>
           <p className="muted"><Clock size={14} /> Usually ready in {x.leadTimeDays} working day{x.leadTimeDays === 1 ? "" : "s"} after approval</p>
           <p className="pre">{x.description || t.description}</p>

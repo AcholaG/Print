@@ -54,7 +54,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <section className="ws-panel">
           <h2>What was ordered</h2>
           <ul className="plain-list">{(spec.summary ?? []).map((l) => <li key={l}>{l}</li>)}</ul>
-          {print ? <p className="small">Design: {o.designMode === "request" ? "the printer designs it" : "the buyer’s files"}{o.sampleRequested ? " · sample before production" : ""}</p> : null}
+          {print && o.designMode !== "none" ? <p className="small">Design: {o.designMode === "request" ? "the printer designs it" : "the buyer’s files"}{o.sampleRequested ? " · sample before production" : ""}</p> : null}
           <p className="small">{o.delivery === "deliver" ? `Deliver to: ${o.deliveryAddress}` : "Collection from the seller"}</p>
           {o.notes ? <p className="pre small">Notes: {o.notes}</p> : null}
           <p className="small"><Link href={`/companies/${isBuyer ? seller.slug : buyer.slug}`}>{isBuyer ? seller.name : buyer.name}</Link> · <Link href={`/messages?to=${isBuyer ? o.sellerOrgId : o.buyerOrgId}`}>Message</Link></p>

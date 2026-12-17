@@ -2,12 +2,12 @@
 import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { placeProductOrder, placeServiceOrder } from "@/app/actions/orders";
-import { CUSTOM, offered, optKey, priceOf, PriceError, type Pricing, type Selection } from "@/lib/catalog/pricing";
-import type { Template } from "@/lib/catalog/templates";
+import { combos, comboKey, offered, optKey, priceOf, PriceError, runsFor, type Pricing, type Selection } from "@/lib/catalog/pricing";
+import type { GroupDef, OptionDef, Template } from "@/lib/catalog/templates";
 import { money } from "@/lib/format";
 import { Field, FormError, Submit } from "./Form";
 
-const cm = (v: string) => { const n = Math.round(Number(v) * 100); return Number.isFinite(n) && n > 0 ? n : null; }; // metres -> cm
+const num = (v: string) => { const n = Number(v.replace(",", ".")); return Number.isFinite(n) && n > 0 ? n : null; };
 const whole = (v: string) => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : 0; };
 
 function DeliveryFields({ errors }: { errors: Record<string, string> }) {
@@ -38,81 +38,112 @@ export function ServiceOrderForm({ serviceId, template: t, pricing: p, currency,
 }) {
   const [state, action] = useActionState(placeServiceOrder, undefined);
   const e = state?.errors ?? {};
-  const split = t.groups.find((g) => g.kind === "split");
-  const [choices, setChoices] = useState<Record<string, string>>(() => Object.fromEntries(t.groups.filter((g) => g.kind === "choice").map((g) => [g.id, offered(t, p, g.id)[0]?.id ?? (g.customSize && p.customSqm != null ? CUSTOM : "")])));
-  const [custom, setCustom] = useState({ w: "", h: "" });
+  const pickable = t.groups.filter((g) => g.role !== "sizes");
+  const sz = t.groups.find((g) => g.role === "sizes");
+  const [choices, setChoices] = useState<Record<string, string>>(() => {
+    // Start on the first priced combination, so a price shows straight away.
+    const first = combos(t).find((c) => p.variants[c.key] != null || p.runs.some((r) => r.prices[c.key] != null));
+    return Object.fromEntries(pickable.map((g) => [g.id, (g.role === "variant" ? first?.parts[g.id] : undefined) ?? offered(t, p, g)[0]?.id ?? ""]));
+  });
   const [splitQty, setSplitQty] = useState<Record<string, string>>({});
   const [qty, setQty] = useState(String(p.minQty));
-  const [length, setLength] = useState("");
-  const [area, setArea] = useState({ w: "", h: "" });
+  const [dims, setDims] = useState({ w: "", h: "", d: "" });
+  const [pages, setPages] = useState(String(t.book?.minPages ?? ""));
+  const [colour, setColour] = useState<"bw" | "colour">("bw");
   const [design, setDesign] = useState<"upload" | "request">("upload");
   const [sample, setSample] = useState(false);
+  const runs = runsFor(p, comboKey(t, choices));
 
   const selection: Selection = useMemo(() => ({
     choices,
-    customCm: Object.values(choices).includes(CUSTOM) ? { width: whole(custom.w), height: whole(custom.h) } : null,
-    split: split ? Object.fromEntries(Object.entries(splitQty).map(([k, v]) => [k, whole(v)])) : undefined,
-    quantity: split ? 0 : whole(qty),
-    lengthCm: t.unit === "metre" ? cm(length) : null,
-    sqmCm: t.unit === "sqm" ? { width: whole(area.w), height: whole(area.h) } : null,
-  }), [choices, custom, split, splitQty, qty, t.unit, length, area]);
+    split: sz ? Object.fromEntries(Object.entries(splitQty).map(([k, v]) => [k, whole(v)])) : undefined,
+    quantity: sz ? 0 : whole(qty),
+    dims: t.kind === "area" || t.kind === "box" ? (num(dims.w) && num(dims.h) ? { w: num(dims.w)!, h: num(dims.h)!, ...(t.kind === "box" && num(dims.d) ? { d: num(dims.d)! } : {}) } : null) : null,
+    pages: t.kind === "book" ? whole(pages) || null : null,
+    colour: t.kind === "book" ? colour : null,
+  }), [choices, sz, splitQty, qty, t.kind, dims, pages, colour]);
 
   let quote = null, problem = "";
   try { quote = priceOf(t, p, selection); } catch (err) { problem = err instanceof PriceError ? err.message : "Check your choices."; }
-  const designFee = design === "request" ? designFeeMinor ?? 0 : 0;
+  const designFee = t.artwork !== "none" && design === "request" ? designFeeMinor ?? 0 : 0;
   const sampleFee = sample ? sampleFeeMinor ?? 0 : 0;
   const total = quote ? quote.totalMinor + designFee + sampleFee : 0;
+  const unit = t.area?.unit;
+  const extra = (g: GroupDef, o: OptionDef) => { const a = p.addons[optKey(g.id, o.id)]; return g.role === "addon" && a ? ` (+${money(currency, a)})` : ""; };
 
   return (
     <form action={action} className="form order-form">
       <FormError error={state?.error} />
       <input type="hidden" name="serviceId" value={serviceId} />
       <input type="hidden" name="selection" value={JSON.stringify(selection)} />
-      {t.groups.map((g) => g.kind === "choice" ? (
+      {pickable.map((g) => { const list = offered(t, p, g); return list.length ? (
         <Field key={g.id} label={g.label}>
           <select value={choices[g.id]} onChange={(ev) => setChoices({ ...choices, [g.id]: ev.target.value })}>
-            {offered(t, p, g.id).map((o) => <option key={o.id} value={o.id}>{o.label}{p.options[optKey(g.id, o.id)] ? ` (+${money(currency, p.options[optKey(g.id, o.id)]!)})` : ""}</option>)}
-            {g.customSize && p.customSqm != null ? <option value={CUSTOM}>Custom size ({money(currency, p.customSqm)} per m²)</option> : null}
+            {list.map((o) => <option key={o.id} value={o.id}>{o.label}{extra(g, o)}</option>)}
           </select>
         </Field>
-      ) : (
-        <fieldset key={g.id} className="split-qty">
-          <legend>{g.label}: how many of each</legend>
-          {offered(t, p, g.id).map((o) => (
-            <label key={o.id}><span>{o.label}{p.options[optKey(g.id, o.id)] ? <small className="muted"> +{money(currency, p.options[optKey(g.id, o.id)]!)}</small> : null}</span>
+      ) : null; })}
+
+      {t.kind === "area" ? (
+        <div className="form-row">
+          <Field label={`Width (${unit})`} hint={`${t.area!.minW}–${t.area!.maxW} ${unit}`}><input inputMode="decimal" value={dims.w} onChange={(ev) => setDims({ ...dims, w: ev.target.value })} /></Field>
+          <Field label={`Height (${unit})`} hint={`${t.area!.minH}–${t.area!.maxH} ${unit}`}><input inputMode="decimal" value={dims.h} onChange={(ev) => setDims({ ...dims, h: ev.target.value })} /></Field>
+        </div>
+      ) : null}
+      {t.kind === "box" ? (
+        <div className="form-row three">
+          <Field label="Length (cm)"><input inputMode="decimal" value={dims.w} onChange={(ev) => setDims({ ...dims, w: ev.target.value })} /></Field>
+          <Field label="Width (cm)"><input inputMode="decimal" value={dims.d} onChange={(ev) => setDims({ ...dims, d: ev.target.value })} /></Field>
+          <Field label="Height (cm)"><input inputMode="decimal" value={dims.h} onChange={(ev) => setDims({ ...dims, h: ev.target.value })} /></Field>
+        </div>
+      ) : null}
+      {t.kind === "book" ? (
+        <>
+          <Field label="Number of pages" hint={`${t.book!.minPages}–${t.book!.maxPages}${t.book!.pageStep > 1 ? `, in steps of ${t.book!.pageStep}` : ""}`}><input type="number" min={t.book!.minPages} max={t.book!.maxPages} step={t.book!.pageStep} value={pages} onChange={(ev) => setPages(ev.target.value)} /></Field>
+          <fieldset className="choice-row"><legend>Printing</legend>
+            <label><input type="radio" checked={colour === "bw"} onChange={() => setColour("bw")} /> Black & white</label>
+            <label><input type="radio" checked={colour === "colour"} onChange={() => setColour("colour")} /> Colour</label>
+          </fieldset>
+        </>
+      ) : null}
+
+      {sz ? (
+        <fieldset className="split-qty">
+          <legend>{sz.label}: how many of each</legend>
+          {offered(t, p, sz).map((o) => (
+            <label key={o.id}><span>{o.label}{p.addons[optKey(sz.id, o.id)] ? <small className="muted"> +{money(currency, p.addons[optKey(sz.id, o.id)]!)}</small> : null}</span>
               <input type="number" min={0} inputMode="numeric" value={splitQty[o.id] ?? ""} placeholder="0" onChange={(ev) => setSplitQty({ ...splitQty, [o.id]: ev.target.value })} /></label>
           ))}
         </fieldset>
-      ))}
-      {Object.values(choices).includes(CUSTOM) ? (
-        <div className="form-row">
-          <Field label="Custom width (cm)"><input type="number" min={1} value={custom.w} onChange={(ev) => setCustom({ ...custom, w: ev.target.value })} /></Field>
-          <Field label="Custom height (cm)"><input type="number" min={1} value={custom.h} onChange={(ev) => setCustom({ ...custom, h: ev.target.value })} /></Field>
-        </div>
-      ) : null}
-      {t.unit === "metre" ? <Field label="Length of each piece (metres)"><input inputMode="decimal" value={length} placeholder="e.g. 2.5" onChange={(ev) => setLength(ev.target.value)} /></Field> : null}
-      {t.unit === "sqm" ? (
-        <div className="form-row">
-          <Field label="Width of each piece (cm)"><input type="number" min={1} value={area.w} onChange={(ev) => setArea({ ...area, w: ev.target.value })} /></Field>
-          <Field label="Height of each piece (cm)"><input type="number" min={1} value={area.h} onChange={(ev) => setArea({ ...area, h: ev.target.value })} /></Field>
-        </div>
-      ) : null}
-      {!split ? <Field label={t.unit === "piece" ? "Quantity" : "Number of pieces"} hint={p.minQty > 1 ? `Minimum ${p.minQty}` : undefined}><input type="number" min={1} value={qty} onChange={(ev) => setQty(ev.target.value)} /></Field> : null}
+      ) : runs.length ? (
+        <Field label="Quantity"><select value={qty} onChange={(ev) => setQty(ev.target.value)}>
+          {!runs.some((r) => String(r.qty) === qty) ? <option value={qty}>Choose a quantity</option> : null}
+          {runs.map((r) => <option key={r.qty} value={String(r.qty)}>{r.qty.toLocaleString("en")} for {money(currency, r.totalMinor)}</option>)}
+        </select></Field>
+      ) : (
+        <Field label={t.kind === "book" ? "Number of copies" : "Quantity"} hint={[p.minQty > 1 ? `minimum ${p.minQty}` : "", p.maxQty ? `maximum ${p.maxQty}` : "", p.qtyStep > 1 ? `in steps of ${p.qtyStep}` : ""].filter(Boolean).join(", ") || undefined}>
+          <input type="number" min={p.minQty} max={p.maxQty ?? undefined} step={p.qtyStep} value={qty} onChange={(ev) => setQty(ev.target.value)} />
+        </Field>
+      )}
 
-      <fieldset className="choice-row">
-        <legend>Design</legend>
-        <label><input type="radio" name="design" value="upload" checked={design === "upload"} onChange={() => setDesign("upload")} /> I’ll upload my design</label>
-        {designFeeMinor != null ? <label><input type="radio" name="design" value="request" checked={design === "request"} onChange={() => setDesign("request")} /> Design it for me (+{money(currency, designFeeMinor)})</label> : null}
-      </fieldset>
-      {design === "upload" ? <Field label="Design files" hint="PDF, AI, JPEG, PNG, TIFF, PSD, EPS, CorelDRAW or ZIP, up to 40 MB each (5 files). You can add more later."><input type="file" name="designFiles" multiple /></Field>
-        : <p className="muted small">The printer will send you a proof to approve before printing.</p>}
+      {t.artwork !== "none" ? (
+        <>
+          <fieldset className="choice-row">
+            <legend>Design</legend>
+            <label><input type="radio" name="design" value="upload" checked={design === "upload"} onChange={() => setDesign("upload")} /> I’ll upload my design</label>
+            {designFeeMinor != null ? <label><input type="radio" name="design" value="request" checked={design === "request"} onChange={() => setDesign("request")} /> Design it for me (+{money(currency, designFeeMinor)})</label> : null}
+          </fieldset>
+          {design === "upload" ? <Field label="Design files" hint="PDF, AI, JPEG, PNG, TIFF, PSD, EPS, CorelDRAW or ZIP, up to 40 MB each (5 files). You can add more later."><input type="file" name="designFiles" multiple /></Field>
+            : <p className="muted small">The printer will send you a proof to approve before printing.</p>}
+        </>
+      ) : <input type="hidden" name="design" value="none" />}
       {sampleFeeMinor != null ? <label className="check"><input type="checkbox" name="sample" value="1" checked={sample} onChange={(ev) => setSample(ev.target.checked)} /> Send me a sample to approve before production ({sampleFeeMinor ? `+${money(currency, sampleFeeMinor)}` : "free"})</label> : null}
       <DeliveryFields errors={e} />
 
       <div className="order-summary" aria-live="polite">
         {quote ? (
           <>
-            {quote.lines.map((l) => <p key={l.label}><span>{l.label === "Each" ? `${l.pieces.toLocaleString("en")} × ${money(currency, l.unitMinor)}` : `${l.label}: ${l.pieces} × ${money(currency, l.unitMinor)}`}</span><b>{money(currency, l.totalMinor)}</b></p>)}
+            {quote.lines.map((l) => <p key={l.label}><span>{l.label === "Each" ? `${l.pieces.toLocaleString("en")} × ${money(currency, l.unitMinor)}` : l.label.startsWith("Run of") ? l.label : `${l.label}: ${l.pieces} × ${money(currency, l.unitMinor)}`}</span><b>{money(currency, l.totalMinor)}</b></p>)}
             {quote.discountMinor ? <p><span>Quantity discount ({quote.discountBps / 100}%)</span><b>−{money(currency, quote.discountMinor)}</b></p> : null}
             {designFee ? <p><span>Design</span><b>{money(currency, designFee)}</b></p> : null}
             {sample ? <p><span>Sample</span><b>{sampleFee ? money(currency, sampleFee) : "Free"}</b></p> : null}

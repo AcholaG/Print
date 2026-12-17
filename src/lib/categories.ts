@@ -15,6 +15,8 @@ export const PRINT_CATEGORIES: Category[] = [
   { slug: "security", label: "Security printing", hint: "Exam papers, tickets, certificates" },
   { slug: "design", label: "Design & prepress", hint: "Artwork, proofs, plates" },
   { slug: "finishing", label: "Finishing & binding", hint: "Lamination, die-cutting, binding" },
+  { slug: "stationery", label: "Business stationery", hint: "Business cards, letterheads, receipt books" },
+  { slug: "photo", label: "Photo prints & framing", hint: "Photo prints, canvas, mounting, plans" },
 ];
 
 export const SUPPLY_CATEGORIES: Category[] = [

@@ -80,14 +80,21 @@ const products: { org: string; title: string; category: string; description: str
 
 // Printers' priced services on the shared templates (lib/catalog/templates.ts). Fictional demo prices in KES cents.
 const services: { key: string; org: string; template: string; title: string; description: string; pricing: Record<string, unknown>; leadTimeDays: number; designFeeMinor: number | null; sampleFeeMinor: number | null }[] = [
-  { key: "miale-posters", org: "miale-print-studio", template: "posters", title: "Posters and flyers", description: "Digital and offset posters with a free PDF proof.", leadTimeDays: 3, designFeeMinor: 150_000, sampleFeeMinor: 50_000,
-    pricing: { base: 0, options: { "size:a4": 4_000, "size:a3": 8_000, "size:a2": 15_000, "gsm:150": 0, "gsm:200": 500, "gsm:250": 1_000, "gsm:300": 1_500 }, customSqm: 40_000, tiers: [{ minQty: 100, discountBps: 1000 }, { minQty: 500, discountBps: 2000 }], minQty: 10 } },
-  { key: "pearl-banners", org: "pearl-sign-textile", template: "banners", title: "Event banners", description: "Eyelets and hemming included. Backlit for lightboxes.", leadTimeDays: 2, designFeeMinor: 200_000, sampleFeeMinor: null,
-    pricing: { base: 0, options: { "material:normal": 60_000, "material:satin": 90_000, "material:backlit": 120_000 }, customSqm: null, tiers: [], minQty: 1 } },
-  { key: "pearl-tshirts", org: "pearl-sign-textile", template: "tshirts", title: "Branded T-shirts", description: "Cotton T-shirts with screen-printed logo, one colour front.", leadTimeDays: 5, designFeeMinor: 100_000, sampleFeeMinor: 0,
-    pricing: { base: 65_000, options: { "size:s": 0, "size:m": 0, "size:l": 0, "size:xl": 5_000, "size:xxl": 10_000 }, customSqm: null, tiers: [{ minQty: 50, discountBps: 500 }], minQty: 10 } },
-  { key: "kijani-posters", org: "kijani-carton-works", template: "posters", title: "Promotional posters", description: "Quick-turn posters on gloss stock.", leadTimeDays: 2, designFeeMinor: null, sampleFeeMinor: null,
-    pricing: { base: 0, options: { "size:a3": 7_500, "size:a2": 14_000, "gsm:150": 0, "gsm:200": 600 }, customSqm: null, tiers: [], minQty: 20 } },
+  { key: "miale-flyers", org: "miale-print-studio", template: "flyers", title: "Flyers", description: "Full-colour flyers with a free PDF proof.", leadTimeDays: 2, designFeeMinor: 150_000, sampleFeeMinor: 0,
+    pricing: { variants: { "size=a6-size|printed-sides=single-sided": 1_200, "size=a6-size|printed-sides=double-sided": 1_600, "size=a5-size|printed-sides=single-sided": 2_000, "size=a5-size|printed-sides=double-sided": 2_600, "size=a4-size|printed-sides=single-sided": 3_500, "size=a4-size|printed-sides=double-sided": 4_500 },
+      addons: { "paper:art-paper-130-gsm": 0, "paper:art-paper-150-gsm": 200, "paper:art-paper-170-gsm": 400, "paper:art-paper-200-gsm": 600 },
+      runs: [{ qty: 100, prices: { "size=a5-size|printed-sides=single-sided": 180_000, "size=a4-size|printed-sides=single-sided": 320_000 } }, { qty: 500, prices: { "size=a5-size|printed-sides=single-sided": 800_000, "size=a4-size|printed-sides=single-sided": 1_350_000 } }],
+      minQty: 50, maxQty: 5000 } },
+  { key: "miale-books", org: "miale-print-studio", template: "books", title: "Book printing", description: "Short-run books with a physical proof before the run.", leadTimeDays: 7, designFeeMinor: 500_000, sampleFeeMinor: 150_000,
+    pricing: { base: 5_000, pages: { "size:a5-size": { bw: 200, colour: 1_000 }, "size:a4-size": { bw: 400, colour: 1_800 }, "inner-paper:bond-paper-80-gsm": { bw: 100, colour: 100 }, "inner-paper:art-paper": { bw: 300, colour: 300 } },
+      addons: { "cover-finish:no-lamination": 0, "cover-finish:matt-lamination": 3_000, "cover-finish:gloss-lamination": 3_000, "binding:saddle-stitch-staples": 2_000, "binding:perfect-binding": 8_000 }, tiers: [{ minQty: 50, discountBps: 500 }, { minQty: 200, discountBps: 1000 }], minQty: 1 } },
+  { key: "pearl-banners", org: "pearl-sign-textile", template: "banners", title: "Event banners", description: "Banners printed to your size; eyelets and hemming available.", leadTimeDays: 2, designFeeMinor: 200_000, sampleFeeMinor: null,
+    pricing: { variants: { "material=flex-banner": 60_000, "material=satin-banner": 90_000, "material=backlit-banner": 120_000 }, addons: { "finishing:no-finishing": 0, "finishing:eyelets": 15_000, "finishing:pole-pockets": 30_000 }, minQty: 1, maxQty: 20 } },
+  { key: "pearl-tshirts", org: "pearl-sign-textile", template: "tshirts", title: "Branded T-shirts", description: "Cotton T-shirts, screen or digital print.", leadTimeDays: 5, designFeeMinor: 100_000, sampleFeeMinor: 0,
+    pricing: { variants: { "print=text-or-one-colour|print-position=front": 65_000, "print=full-colour-image|print-position=front": 85_000, "print=full-colour-image|print-position=front-and-back": 120_000 },
+      choices: { "colour:white": true, "colour:black": true, "colour:red": true, "colour:royal-blue": true }, addons: { "sizes:s": 0, "sizes:m": 0, "sizes:l": 0, "sizes:xl": 5_000, "sizes:xxl": 10_000 }, tiers: [{ minQty: 50, discountBps: 500 }], minQty: 10 } },
+  { key: "kijani-boxes", org: "kijani-carton-works", template: "boxes", title: "Printed product boxes", description: "Tuck-end boxes made to your measurements.", leadTimeDays: 10, designFeeMinor: 300_000, sampleFeeMinor: 200_000,
+    pricing: { variants: { "board=art-card-300-gsm": 180_000, "board=kraft-board": 200_000 }, addons: { "finishing:standard": 0, "finishing:lamination": 1_500 }, tiers: [{ minQty: 1000, discountBps: 1000 }], minQty: 100 } },
 ];
 
 const loginOrgs = new Set(orgs.filter((org) => org.login).map((org) => org.slug));

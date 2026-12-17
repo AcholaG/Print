@@ -59,26 +59,28 @@ export async function placePrintOrder(s: Session, serviceId: string, sel: Select
   if (row.service.orgId === s.org.id) throw new OrderError("You can’t order from your own business.");
   let quote;
   try { quote = priceOf(row.template, row.pricing, sel); } catch (e) { if (e instanceof PriceError) throw new OrderError(e.message); throw e; }
-  if (opts.design === "request" && row.service.designFeeMinor == null) throw new OrderError("This printer doesn’t offer design. Upload your artwork instead.");
-  if (opts.design === "upload" && !opts.files.length) throw new OrderError("Upload your design, or ask the printer to design it.");
+  // A design service needs no artwork; everything else needs the buyer's files or a design request.
+  const design = row.template.artwork === "none" ? "none" as const : opts.design;
+  if (design === "request" && row.service.designFeeMinor == null) throw new OrderError("This printer doesn’t offer design. Upload your artwork instead.");
+  if (design === "upload" && !opts.files.length) throw new OrderError("Upload your design, or ask the printer to design it.");
   if (opts.sample && row.service.sampleFeeMinor == null) throw new OrderError("This printer doesn’t offer samples for this service.");
-  const designFee = opts.design === "request" ? row.service.designFeeMinor ?? 0 : 0;
+  const designFee = design === "request" ? row.service.designFeeMinor ?? 0 : 0;
   const sampleFee = opts.sample ? row.service.sampleFeeMinor ?? 0 : 0;
   const [commission, settings] = await Promise.all([commissionBps(), sellerSettings(row.service.orgId)]);
   const id = randomUUID();
   const stored: Awaited<ReturnType<typeof storeOrderFile>>[] = [];
-  for (const f of opts.files.slice(0, 5)) stored.push(await storeOrderFile(id, f));
+  if (design === "upload") for (const f of opts.files.slice(0, 5)) stored.push(await storeOrderFile(id, f));
   await db.transaction(async (tx) => {
     await tx.insert(schema.orders).values({
       id, kind: "print", buyerOrgId: s.org.id, buyerUserId: s.user.id, sellerOrgId: row.service.orgId, serviceId: row.service.id,
-      title: row.service.title, spec: { template: row.template.id, selection: sel, summary: quote.summary, lines: quote.lines, discountBps: quote.discountBps, discountMinor: quote.discountMinor, unit: row.template.unit, leadTimeDays: row.service.leadTimeDays },
+      title: row.service.title, spec: { template: row.template.id, selection: sel, summary: quote.summary, lines: quote.lines, discountBps: quote.discountBps, discountMinor: quote.discountMinor, kind: row.template.kind, leadTimeDays: row.service.leadTimeDays },
       quantity: quote.pieces, currency: row.service.currency, subtotalMinor: quote.totalMinor, designFeeMinor: designFee, sampleFeeMinor: sampleFee,
       totalMinor: quote.totalMinor + designFee + sampleFee, commissionBps: commission, depositBps: settings?.depositBps ?? 10000,
-      designMode: opts.design, sampleRequested: opts.sample, notes: opts.notes, delivery: opts.delivery, deliveryAddress: opts.address,
+      designMode: design, sampleRequested: opts.sample, notes: opts.notes, delivery: opts.delivery, deliveryAddress: opts.address,
     });
     if (stored.length) await tx.insert(schema.orderFiles).values(stored.map((f) => ({ orderId: id, orgId: s.org.id, purpose: "design", filename: f.filename, mimeType: f.mime, sizeBytes: f.size, storageKey: f.key })));
     await tx.insert(schema.orderEvents).values({ orderId: id, actorOrgId: s.org.id, actorUserId: s.user.id, type: "placed",
-      note: opts.design === "request" ? "Design requested from the printer." : `${stored.length} design file${stored.length === 1 ? "" : "s"} uploaded.` });
+      note: design === "none" ? "" : design === "request" ? "Design requested from the printer." : `${stored.length} design file${stored.length === 1 ? "" : "s"} uploaded.` });
   });
   return { id, sellerOrgId: row.service.orgId, title: row.service.title };
 }

@@ -1,21 +1,21 @@
 import "server-only";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { fromPrice, pricingSchema, type Pricing } from "./pricing";
+import { fromLabel, fromPrice, pricingSchema, type Pricing } from "./pricing";
 import { templateById, TEMPLATES, type Template } from "./templates";
 
 const s = schema.services;
 const p = schema.products;
 const o = schema.organizations;
 
-export type ServiceRow = { service: typeof s.$inferSelect; template: Template; pricing: Pricing; fromMinor: number; seller: { id: string; name: string; slug: string; location: string; logoKey: string | null; verifiedAt: Date | null } };
+export type ServiceRow = { service: typeof s.$inferSelect; template: Template; pricing: Pricing; fromMinor: number | null; fromLabel: string; seller: { id: string; name: string; slug: string; location: string; logoKey: string | null; verifiedAt: Date | null } };
 
 /** A stored service with its template and validated prices; null if the template was retired or the prices are bad. */
 function hydrate(row: { service: typeof s.$inferSelect; seller: ServiceRow["seller"] }): ServiceRow | null {
   const template = templateById(row.service.template);
   const pricing = pricingSchema.safeParse(row.service.pricing);
   if (!template || !pricing.success) return null;
-  return { ...row, template, pricing: pricing.data, fromMinor: fromPrice(template, pricing.data) };
+  return { ...row, template, pricing: pricing.data, fromMinor: fromPrice(template, pricing.data), fromLabel: fromLabel(template) };
 }
 
 const sellerFields = { id: o.id, name: o.name, slug: o.slug, location: o.location, logoKey: o.logoKey, verifiedAt: o.verifiedAt };
@@ -28,7 +28,8 @@ export async function listServices({ orgId, template, category, includeHidden = 
     .where(and(isNull(o.suspendedAt), includeHidden ? undefined : eq(s.active, true), orgId ? eq(s.orgId, orgId) : undefined,
       template ? eq(s.template, template) : undefined, templates ? inArray(s.template, templates) : undefined))
     .orderBy(sql`${o.verifiedAt} is null`, desc(s.createdAt)).limit(limit);
-  return rows.map(hydrate).filter((r): r is ServiceRow => !!r);
+  // Public lists show only services with at least one price.
+  return rows.map(hydrate).filter((r): r is ServiceRow => !!r && (includeHidden || r.fromMinor != null));
 }
 
 export async function serviceById(id: string) {

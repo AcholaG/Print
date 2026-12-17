@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { currencies, hasListings, productCategories } from "@/lib/accounts";
 import { requireSession } from "@/lib/auth";
-import { optKey, pricingSchema, type Pricing } from "@/lib/catalog/pricing";
+import { combos, fromPrice, offered, optKey, pricingSchema, type Pricing } from "@/lib/catalog/pricing";
 import { templateById } from "@/lib/catalog/templates";
 import { fieldErrors, values, type FormState } from "@/lib/forms";
 import { gateWrite } from "@/lib/gate";
@@ -34,7 +34,7 @@ async function seller(kinds: ("printer" | "supplier")[]) {
 // ---- Printer services -----------------------------------------------------------------------------------------------
 export async function saveService(_: FormState, form: FormData): Promise<FormState> {
   const { s, error } = await seller(["printer"]);
-  const v = values(form, ["id", "template", "title", "description", "currency", "leadTimeDays", "minQty", "base", "customSqm", "designFee", "sampleFee"]);
+  const v = values(form, ["id", "template", "title", "description", "currency", "leadTimeDays", "minQty", "maxQty", "qtyStep", "base", "designFee", "sampleFee"]);
   if (error) return { error, values: v };
   const t = templateById(v.template);
   if (!t) return { error: "Choose a service type." };
@@ -42,26 +42,33 @@ export async function saveService(_: FormState, form: FormData): Promise<FormSta
   const title = v.title.trim() || t.name;
   if (title.length > 120) errors.title = "Keep the name under 120 characters.";
   if (!(currencies as string[]).includes(v.currency)) errors.currency = "Choose a currency.";
+  /** Read a money field; record an error for bad input; null when empty. */
+  const read = (name: string) => {
+    const m = money(form.get(name));
+    if (Number.isNaN(m)) { errors[name] = "Enter an amount or leave it empty."; return null; }
+    return m;
+  };
 
-  const base = money(v.base) ?? 0;
-  if (Number.isNaN(base)) errors.base = "Enter an amount, or leave it empty.";
-  const options: Pricing["options"] = {};
-  let offeredInEveryGroup = true;
-  for (const g of t.groups) {
-    let any = false;
-    for (const o of g.options) {
-      const k = optKey(g.id, o.id);
-      const m = money(form.get(`opt:${k}`));
-      if (Number.isNaN(m)) errors[`opt:${k}`] = "Enter an amount or leave it empty.";
-      options[k] = Number.isNaN(m) ? null : m;
-      if (m != null && !Number.isNaN(m)) any = true;
-    }
-    const custom = g.customSize ? money(v.customSqm) : null;
-    if (!any && custom == null) offeredInEveryGroup = false;
+  const base = read("base") ?? 0;
+  const variants: Pricing["variants"] = {}, addons: Pricing["addons"] = {}, choices: Pricing["choices"] = {}, pages: Pricing["pages"] = {};
+  for (const c of combos(t)) variants[c.key] = t.kind === "book" ? null : read(`v:${c.key}`);
+  for (const g of t.groups) for (const o of g.options) {
+    const k = optKey(g.id, o.id);
+    if (g.role === "addon" || g.role === "sizes") addons[k] = read(`a:${k}`);
+    else if (g.role === "choice") choices[k] = form.get(`c:${k}`) === "1";
+    else if (g.role === "page") pages[k] = { bw: read(`pg:${k}:bw`), colour: read(`pg:${k}:colour`) };
   }
-  if (!offeredInEveryGroup) errors.base = "Set a price for at least one option in every group (leave the others empty to not offer them).";
-  const customSqm = t.groups.some((g) => g.customSize) ? money(v.customSqm) : null;
-  if (Number.isNaN(customSqm)) errors.customSqm = "Enter an amount, or leave it empty.";
+  // Fixed print runs: up to 10 quantities, each priced per variant combination.
+  const runs: Pricing["runs"] = [];
+  for (let i = 0; i < 10; i++) {
+    const q = int(form.get(`rq${i}`));
+    const prices: Record<string, number | null> = {};
+    let any = false;
+    for (const c of combos(t)) { const m = read(`r${i}:${c.key}`); prices[c.key] = m; if (m != null) any = true; }
+    if (!any) continue;
+    if (!q || !Number.isInteger(q) || q < 1) { errors.runs = "Each priced run needs a quantity."; continue; }
+    runs.push({ qty: q, prices });
+  }
   const tiers: Pricing["tiers"] = [];
   for (let i = 0; i < 4; i++) {
     const q = int(form.get(`tierQty${i}`)), pct = Number(String(form.get(`tierPct${i}`) ?? "").trim());
@@ -69,22 +76,34 @@ export async function saveService(_: FormState, form: FormData): Promise<FormSta
     if (!q || !Number.isInteger(q) || q < 2 || !(pct > 0 && pct <= 90)) { errors.tiers = "Each discount needs a quantity of 2 or more and a percentage between 0 and 90."; continue; }
     tiers.push({ minQty: q, discountBps: Math.round(pct * 100) });
   }
-  const minQty = int(v.minQty) ?? 1;
-  const lead = int(v.leadTimeDays) ?? 3;
+  const minQty = int(v.minQty) ?? t.quantity.min, maxQty = int(v.maxQty), qtyStep = int(v.qtyStep) ?? 1;
   if (!Number.isInteger(minQty) || minQty < 1) errors.minQty = "Enter 1 or more.";
+  if (maxQty != null && (!Number.isInteger(maxQty) || maxQty < minQty)) errors.maxQty = "Leave empty, or enter at least the minimum.";
+  if (!Number.isInteger(qtyStep) || qtyStep < 1) errors.qtyStep = "Enter 1 or more.";
+
+  // Something must be orderable.
+  const pricing = { base, variants, addons, choices, pages, runs, tiers, minQty, maxQty: maxQty ?? null, qtyStep };
+  const check = pricingSchema.safeParse(pricing);
+  if (check.success) {
+    const p = check.data;
+    if (t.kind === "book") {
+      for (const g of t.groups.filter((x) => x.role === "page")) if (!offered(t, p, g).length) errors.prices = `Set a per-page price for at least one ${g.label.toLowerCase()}.`;
+    } else if (fromPrice(t, p) == null) errors.prices = "Set a price for at least one option (or a print run).";
+    for (const g of t.groups.filter((x) => x.role === "sizes")) if (!offered(t, p, g).length) errors.prices = "Offer at least one size (0 for no extra charge).";
+  } else errors.prices = "Check the prices.";
+  const lead = int(v.leadTimeDays) ?? 3;
   if (!Number.isInteger(lead) || lead < 0 || lead > 365) errors.leadTimeDays = "Enter a number of days.";
   const designFee = money(v.designFee), sampleFee = money(v.sampleFee);
   if (Number.isNaN(designFee)) errors.designFee = "Enter an amount, or leave it empty.";
   if (Number.isNaN(sampleFee)) errors.sampleFee = "Enter an amount, or leave it empty.";
-  if (Object.keys(errors).length) return { errors, values: Object.fromEntries([...form.entries()].map(([k, x]) => [k, String(x)])) };
+  if (Object.keys(errors).length) return { errors, values: Object.fromEntries([...form.entries()].filter(([, x]) => typeof x === "string").map(([k, x]) => [k, String(x)])) };
 
-  const pricing = pricingSchema.parse({ base, options, customSqm: customSqm ?? null, tiers, minQty });
   let photoKey: string | undefined;
   const [photo] = filesFrom(form, "photo");
   if (photo) {
     try { photoKey = await saveImage(photo, "catalog"); } catch (e) { if (e instanceof ImageError) return { errors: { photo: e.message }, values: v }; throw e; }
   }
-  const row = { template: t.id, title, description: v.description.trim().slice(0, 1500), currency: v.currency, pricing, leadTimeDays: lead,
+  const row = { template: t.id, title, description: v.description.trim().slice(0, 1500), currency: v.currency, pricing: pricingSchema.parse(pricing), leadTimeDays: lead,
     designFeeMinor: designFee, sampleFeeMinor: sampleFee, active: form.get("active") !== "0", updatedAt: new Date(), ...(photoKey ? { photoKey } : {}) };
   const id = uuid.safeParse(v.id);
   if (id.success) {

@@ -4,7 +4,10 @@ import { Notice } from "@/components/ui";
 import { PageHead } from "@/components/workspace/PageHead";
 import { requireSession } from "@/lib/auth";
 import { listServices } from "@/lib/catalog/data";
-import { TEMPLATES, UNIT_LABEL } from "@/lib/catalog/templates";
+import { TEMPLATES } from "@/lib/catalog/templates";
+import { PRINT_CATEGORIES } from "@/lib/categories";
+import { TemplatePicker } from "@/components/forms/TemplatePicker";
+import { fromLabel } from "@/lib/catalog/pricing";
 import { money } from "@/lib/format";
 
 /** A printer's priced services, built on Printopia's service templates. */
@@ -20,10 +23,10 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
       {rows.length ? (
         <div className="table-scroll"><table className="ws-table">
           <thead><tr><th scope="col">Service</th><th scope="col">From</th><th scope="col">Design</th><th scope="col">Samples</th><th scope="col">Shown</th><th scope="col"><span className="vh">Actions</span></th></tr></thead>
-          <tbody>{rows.map(({ service: x, template: t, fromMinor }) => (
+          <tbody>{rows.map(({ service: x, template: t, fromMinor, fromLabel: per }) => (
             <tr key={x.id}>
               <td><b>{x.title}</b><br /><span className="muted small">{t.name}</span></td>
-              <td>{money(x.currency, fromMinor)} <span className="muted small">{UNIT_LABEL[t.unit]}</span></td>
+              <td>{fromMinor != null ? <>{money(x.currency, fromMinor)} <span className="muted small">{per}</span></> : <span className="muted">No prices yet</span>}</td>
               <td>{x.designFeeMinor == null ? "—" : money(x.currency, x.designFeeMinor)}</td>
               <td>{x.sampleFeeMinor == null ? "—" : x.sampleFeeMinor ? money(x.currency, x.sampleFeeMinor) : "Free"}</td>
               <td>{x.active ? "Yes" : "Hidden"}</td>
@@ -35,11 +38,8 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
         </table></div>
       ) : null}
       <h2 className="ws-h2">Add a service</h2>
-      <div className="template-picks">{TEMPLATES.map((t) => (
-        <Link key={t.id} className="ws-panel template-pick" href={`/workspace/services/new?template=${t.id}`}>
-          <b>{t.name}</b><span className="muted small">{t.description}</span><span className="small">Priced {UNIT_LABEL[t.unit]}{used.has(t.id) ? " · you already offer one" : ""}</span>
-        </Link>
-      ))}</div>
+      <p className="muted small">Pick what you sell; each type comes with the right options (sizes, materials, finishes, pages or measurements) and you set your prices.</p>
+      <TemplatePicker categories={PRINT_CATEGORIES} items={TEMPLATES.map((t) => ({ id: t.id, name: t.name, description: t.description, category: t.category, per: fromLabel(t), used: used.has(t.id) }))} />
     </>
   );
 }
