@@ -17,6 +17,8 @@ import { OrderFileError } from "@/lib/orders/files";
 import { addFiles, commissionBps, OrderError, placePrintOrder, placeSupplyOrder, step, type Status } from "@/lib/orders/orders";
 import { recordOfflinePayment, saveDeposit, savePayoutAccount, startOrderPayment } from "@/lib/orders/payments";
 import { canManage } from "@/lib/team";
+import { selectionFor } from "@/lib/books";
+import { publicationFor, serviceTemplate } from "@/lib/books-data";
 
 const uuid = z.string().uuid();
 const text = (form: FormData, name: string, max = 2000) => String(form.get(name) ?? "").trim().slice(0, max);
@@ -227,4 +229,39 @@ export async function saveDeliveryOptions(_: FormState, form: FormData): Promise
     .onConflictDoUpdate({ target: schema.sellerSettings.orgId, set: { deliveryOptions: options, updatedAt: new Date() } });
   revalidatePath("/", "layout");
   redirect("/workspace/delivery?saved=1");
+}
+
+// ---- Ordering from the bookshelf ---------------------------------------------------------------------------------
+/** A proof copy or a print run of a publication from one printer's service; the publication's files are attached. */
+export async function placePublicationOrder(_: FormState, form: FormData): Promise<FormState> {
+  const s = await requireSession();
+  const blocked = gateWrite(s);
+  if (blocked) return { error: blocked };
+  const pubId = uuid.safeParse(form.get("publicationId")), serviceId = uuid.safeParse(form.get("serviceId"));
+  if (!pubId.success || !serviceId.success) return { error: "Choose the printer again." };
+  const pub = await publicationFor(pubId.data, s.org.id);
+  if (!pub) return { error: "That publication isn’t on your bookshelf." };
+  const interior = pub.files.find((f) => f.purpose === "interior");
+  if (!interior) return { error: "Upload the interior file before ordering." };
+  const proof = form.get("proof") === "1";
+  const qty = proof ? 1 : Number(form.get("quantity"));
+  if (!Number.isInteger(qty) || qty < 1) return { error: "Enter how many copies you need." };
+  const d = delivery(form);
+  if (d.delivery === "deliver" && d.address.length < 5) return { errors: { address: "Enter the delivery address." } };
+  let placed;
+  try {
+    const svc = await serviceTemplate(serviceId.data);
+    if (svc !== pub.publication.template) return { error: "That printer’s service is for a different product." };
+    placed = await placePrintOrder(s, serviceId.data, selectionFor(pub.spec, qty), {
+      ...d, design: "upload", sample: !proof && form.get("sample") === "1", files: [], proof, publicationId: pub.publication.id,
+      title: `${proof ? "Proof copy" : `${qty.toLocaleString("en")} copies`}: ${pub.publication.title}`,
+      attach: pub.files.map((f) => ({ key: f.storageKey, filename: `${f.purpose}-${f.filename}`, mime: f.mimeType, size: f.sizeBytes })),
+    });
+  } catch (e) {
+    if (e instanceof OrderError || e instanceof OrderFileError) return { error: e.message };
+    throw e;
+  }
+  const o = await orderRow(placed.id);
+  if (o) notifyOrder(o.sellerOrgId, o, "New order placed", "The buyer will pay next; you’ll be told when the payment is in. The interior and cover files are attached to the order.");
+  redirect(`/workspace/orders/${placed.id}?placed=1`);
 }

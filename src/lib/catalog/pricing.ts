@@ -103,7 +103,10 @@ export function priceOf(t: Template, p: Pricing, sel: Selection): Quote {
     const avail = offered(t, p, g);
     if (!avail.length) { if (g.role === "variant") throw new PriceError(`${g.label} isn't set up yet.`); continue; }
     const o = avail.find((x) => x.id === sel.choices[g.id]);
-    if (!o) throw new PriceError(`Choose ${g.label.toLowerCase()}.`);
+    if (!o) {
+      const wanted = g.options.find((x) => x.id === sel.choices[g.id]);
+      throw new PriceError(wanted ? `${g.label}: ${wanted.label} isn’t offered.` : `Choose ${g.label.toLowerCase()}.`);
+    }
     summary.push(`${g.label}: ${o.label}`);
     if (g.role === "addon") extras += p.addons[optKey(g.id, o.id)] ?? 0;
     if (g.role === "areaAddon") areaExtra += p.addons[optKey(g.id, o.id)] ?? 0;

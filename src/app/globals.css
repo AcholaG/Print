@@ -113,3 +113,13 @@ fieldset.field{border:0;padding:0;margin:0}fieldset.field legend{padding:0;margi
 .tier-ladder{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:.9rem}
 .tier-ladder li{display:flex;justify-content:space-between;padding:6px 10px;border:1px solid var(--line,#e5e7eb);border-radius:8px}
 .tier-ladder li.on{border-color:var(--brand,#0f766e);background:color-mix(in srgb,var(--brand,#0f766e) 8%,transparent)}
+
+/* Bookshelf */
+.book-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media (max-width:860px){.book-grid{grid-template-columns:1fr}}
+.spec-list{margin:0 0 8px;padding-left:18px;display:grid;gap:2px}
+.qty-pick{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.row-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.inline-upload{margin:4px 0 12px}
+.steps-list{display:grid;gap:6px;padding-left:20px}
+.danger-zone{margin-top:24px}

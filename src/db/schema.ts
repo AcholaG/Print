@@ -270,6 +270,9 @@ export const orders = pgTable("orders", {
   // The seller's delivery option the buyer chose (a snapshot) and its fee, included in total_minor. No commission on it.
   deliveryOption: jsonb("delivery_option"),
   deliveryFeeMinor: bigint("delivery_fee_minor", { mode: "number" }).notNull().default(0),
+  // Placed from the bookshelf: the publication, and whether it's a single proof copy.
+  publicationId: uuid("publication_id").references(() => publications.id, { onDelete: "set null" }),
+  proofCopy: boolean("proof_copy").notNull().default(false),
   status: orderStatus("status").notNull().default("awaiting_payment"),
   createdAt: created(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -298,9 +301,10 @@ export const orderFiles = pgTable("order_files", {
   filename: text("filename").notNull(),
   mimeType: text("mime_type").notNull(),
   sizeBytes: integer("size_bytes").notNull(),
-  storageKey: text("storage_key").notNull().unique(),
+  // Not unique: an order placed from the bookshelf points at the publication's stored files (never deleted while in use).
+  storageKey: text("storage_key").notNull(),
   createdAt: created(),
-}, (t) => [index("order_files_order").on(t.orderId)]);
+}, (t) => [index("order_files_order").on(t.orderId), index("order_files_key").on(t.storageKey)]);
 
 export const orderPaymentStatus = pgEnum("order_payment_status", ["pending", "success", "failed", "abandoned", "mismatch"]);
 // Each payment towards an order: online through Paystack (split to the seller's subaccount, Printopia's commission
@@ -468,3 +472,35 @@ export const profileViews = pgTable("profile_views", {
   day: date("day").notNull(),
   views: integer("views").notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.orgId, t.day] })]);
+
+// The bookshelf (KDP-style): an organization's books, magazines, catalogues, brochures and other page-based prints.
+// The spec uses a page-based ("book") service template, so any printer offering that template can price it.
+export const publications = pgTable("publications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  template: text("template").notNull(),
+  title: text("title").notNull(),
+  subtitle: text("subtitle").notNull().default(""),
+  contributors: text("contributors").notNull().default(""),
+  edition: text("edition").notNull().default(""),
+  isbn: text("isbn"),
+  description: text("description").notNull().default(""),
+  // { choices, pages, colour, colourPages }: a Selection without the quantity.
+  spec: jsonb("spec").notNull(),
+  createdAt: created(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("publications_org").on(t.orgId)]);
+
+// Interior and cover files. Private (FILES bucket). Replacing a file keeps the old object for orders that use it.
+export const publicationFiles = pgTable("publication_files", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  publicationId: uuid("publication_id").notNull().references(() => publications.id, { onDelete: "cascade" }),
+  purpose: text("purpose").notNull(), // interior | cover
+  filename: text("filename").notNull(),
+  mimeType: text("mime_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  storageKey: text("storage_key").notNull().unique(),
+  current: boolean("current").notNull().default(true),
+  createdAt: created(),
+}, (t) => [index("publication_files_pub").on(t.publicationId), check("publication_file_purpose", sql`${t.purpose} in ('interior', 'cover')`)]);

@@ -98,6 +98,12 @@ const services: { key: string; org: string; template: string; title: string; des
   { key: "miale-books", org: "miale-print-studio", template: "books", title: "Book printing", description: "Short-run books with a physical proof before the run.", leadTimeDays: 7, designFeeMinor: 500_000, sampleFeeMinor: 150_000,
     pricing: { base: 5_000, pages: { "size:a5-size": { bw: 200, colour: 1_000 }, "size:a4-size": { bw: 400, colour: 1_800 }, "inner-paper:bond-paper-80-gsm": { bw: 100, colour: 100 }, "inner-paper:art-paper": { bw: 300, colour: 300 } },
       addons: { "cover-finish:no-lamination": 0, "cover-finish:matt-lamination": 3_000, "cover-finish:gloss-lamination": 3_000, "binding:saddle-stitch-staples": 2_000, "binding:perfect-binding": 8_000 }, tiers: [{ minQty: 50, discountBps: 500 }, { minQty: 200, discountBps: 1000 }], minQty: 1 } },
+  { key: "kijani-books", org: "kijani-carton-works", template: "books", title: "Books and manuals", description: "Paperback books, manuals and reports, printed in Mombasa.", leadTimeDays: 10, designFeeMinor: null, sampleFeeMinor: 0,
+    pricing: { base: 8_000, pages: { "size:a5-size": { bw: 180, colour: 900 }, "size:trade-6-9-in": { bw: 220, colour: 1_100 }, "size:a4-size": { bw: 350, colour: 1_600 }, "inner-paper:bond-paper-80-gsm": { bw: 80, colour: 80 }, "inner-paper:cream-book-paper-70-gsm": { bw: 120, colour: 120 } },
+      addons: { "cover:art-card-300-gsm": 2_000, "cover:art-card-350-gsm": 3_000, "cover-finish:no-lamination": 0, "cover-finish:matt-lamination": 2_500, "binding:perfect-binding": 6_000, "binding:sewn-and-perfect-bound": 12_000 }, tiers: [{ minQty: 100, discountBps: 800 }], minQty: 20 } },
+  { key: "miale-magazines", org: "miale-print-studio", template: "booklets", title: "Magazines and booklets", description: "Full-colour magazines and booklets, stapled or perfect bound.", leadTimeDays: 5, designFeeMinor: 800_000, sampleFeeMinor: 100_000,
+    pricing: { pages: { "size:a5-size": { bw: null, colour: 900 }, "size:a4-size": { bw: null, colour: 1_600 }, "inner-paper:art-paper-130-gsm": { bw: 0, colour: 0 }, "inner-paper:art-paper-150-gsm": { bw: 100, colour: 100 } },
+      addons: { "cover:self-cover-same-as-inside": 0, "cover:art-card-300-gsm": 4_000, "cover-finish:no-lamination": 0, "cover-finish:gloss-lamination": 3_000, "binding:saddle-stitch-staples": 1_500 }, tiers: [{ minQty: 100, discountBps: 700 }], minQty: 10 } },
   { key: "pearl-banners", org: "pearl-sign-textile", template: "banners", title: "Event banners", description: "Banners printed to your size; eyelets and hemming available.", leadTimeDays: 2, designFeeMinor: 200_000, sampleFeeMinor: null,
     pricing: { variants: { "material=flex-banner": 60_000, "material=satin-banner": 90_000, "material=backlit-banner": 120_000 }, addons: { "finishing:no-finishing": 0, "finishing:eyelets": 15_000, "finishing:pole-pockets": 30_000, "installation:no-installation": 0, "installation:hanging-and-installation": 25_000 }, minQty: 1, maxQty: 20 } },
   { key: "pearl-pasting", org: "pearl-sign-textile", template: "sticker-pasting", title: "Sticker pasting", description: "Our team pastes stickers and vinyl on walls, glass and vehicles in Kampala.", leadTimeDays: 1, designFeeMinor: null, sampleFeeMinor: null,
@@ -169,6 +175,9 @@ try {
         { id: "lorry", zone: "outside_town", method: "lorry", area: "Nairobi to Nakuru, Eldoret and Mombasa", feeMinor: null, terms: "Quoted by load and distance" },
       ],
     };
+    // A bookshelf title for the sample author (no files: the demo shows the upload step).
+    await tx.insert(schema.publications).values({ id: id("publication:market-days"), orgId: orgId("amina-sample-author"), template: "books", title: "Market Days", subtitle: "Stories from a Nairobi market", contributors: "Amina Sample", edition: "First edition", isbn: "9780306406157",
+      description: "Fictional demo title.", spec: { choices: { size: "a5-size", "inner-paper": "bond-paper-80-gsm", cover: "art-card-300-gsm", "cover-finish": "matt-lamination", binding: "perfect-binding", orientation: "portrait" }, pages: 180, colour: "bw", colourPages: null } }).onConflictDoNothing();
     for (const [org, deliveryOptions] of Object.entries(delivery))
       await tx.insert(schema.sellerSettings).values({ orgId: orgId(org), deliveryOptions }).onConflictDoUpdate({ target: schema.sellerSettings.orgId, set: { deliveryOptions } });
     await tx.insert(schema.shortlists).values({ orgId: orgId("eastland-retail-group"), memberOrgId: orgId("pearl-sign-textile") }).onConflictDoNothing();

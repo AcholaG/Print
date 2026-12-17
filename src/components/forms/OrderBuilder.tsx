@@ -13,7 +13,7 @@ const num = (v: string) => { const n = Number(v.replace(",", ".")); return Numbe
 const whole = (v: string) => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : 0; };
 
 /** Collect, or one of the seller's delivery options (flat fee added to the total, or agreed per order). */
-function DeliveryFields({ errors, options, currency, value, onChange }: { errors: Record<string, string>; options: DeliveryOption[]; currency: string; value: string; onChange: (v: string) => void }) {
+export function DeliveryFields({ errors, options, currency, value, onChange }: { errors: Record<string, string>; options: DeliveryOption[]; currency: string; value: string; onChange: (v: string) => void }) {
   const fee = (o: DeliveryOption) => o.feeMinor == null ? "fee agreed with the seller" : o.feeMinor === 0 ? "free" : `+${money(currency, o.feeMinor)}`;
   return (
     <>
@@ -30,13 +30,13 @@ function DeliveryFields({ errors, options, currency, value, onChange }: { errors
     </>
   );
 }
-const deliveryFee = (options: DeliveryOption[], value: string) => options.find((o) => `opt:${o.id}` === value)?.feeMinor ?? 0;
-const DeliveryLine = ({ options, value, currency }: { options: DeliveryOption[]; value: string; currency: string }) => {
+export const deliveryFee = (options: DeliveryOption[], value: string) => options.find((o) => `opt:${o.id}` === value)?.feeMinor ?? 0;
+export const DeliveryLine = ({ options, value, currency }: { options: DeliveryOption[]; value: string; currency: string }) => {
   const o = options.find((x) => `opt:${x.id}` === value);
   return o ? <p><span>Delivery</span><b>{o.feeMinor == null ? "Agreed with seller" : o.feeMinor === 0 ? "Free" : money(currency, o.feeMinor)}</b></p> : null;
 };
 
-function Due({ total, currency, depositBps }: { total: number; currency: string; depositBps: number }) {
+export function Due({ total, currency, depositBps }: { total: number; currency: string; depositBps: number }) {
   const first = depositBps >= 10000 ? total : Math.ceil((total * depositBps) / 10000);
   return first < total
     ? <p className="order-due">Pay now: <b>{money(currency, first)}</b> deposit ({depositBps / 100}%) · balance {money(currency, total - first)} before collection or dispatch</p>

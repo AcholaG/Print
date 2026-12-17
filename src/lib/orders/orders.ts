@@ -1,4 +1,5 @@
 import "server-only";
+import { proofPricing } from "@/lib/books";
 import { parseDeliveryOptions } from "./delivery";
 import { minQuantityOf, parseOffer, tierFor, variantsOf } from "@/lib/catalogue";
 import { randomUUID } from "node:crypto";
@@ -66,37 +67,45 @@ function resolveDelivery(settings: Awaited<ReturnType<typeof sellerSettings>>, d
 }
 
 /** Place an order for a printer's service. Returns the new order's id. */
-export async function placePrintOrder(s: Session, serviceId: string, sel: Selection, opts: Delivery & { design: "upload" | "request"; sample: boolean; files: File[] }) {
+type StoredFile = { key: string; filename: string; mime: string; size: number };
+/**
+ * Place an order for a printer's service. Returns the new order's id.
+ * From the bookshelf: `attach` are the publication's stored files (linked, not copied) and `proof` orders one copy
+ * at the per-copy price, only from printers who offer samples.
+ */
+export async function placePrintOrder(s: Session, serviceId: string, sel: Selection, opts: Delivery & { design: "upload" | "request"; sample: boolean; files: File[]; attach?: StoredFile[]; publicationId?: string; proof?: boolean; title?: string }) {
   const row = await serviceById(serviceId);
   if (!row || !row.service.active || row.sellerSuspended) throw new OrderError("This service isn't available.");
   if (row.service.orgId === s.org.id) throw new OrderError("You can’t order from your own business.");
+  if (opts.proof && row.service.sampleFeeMinor == null) throw new OrderError("This printer doesn’t print single proof copies.");
   let quote;
-  try { quote = priceOf(row.template, row.pricing, sel); } catch (e) { if (e instanceof PriceError) throw new OrderError(e.message); throw e; }
+  try { quote = priceOf(row.template, opts.proof ? proofPricing(row.pricing) : row.pricing, opts.proof ? { ...sel, quantity: 1 } : sel); } catch (e) { if (e instanceof PriceError) throw new OrderError(e.message); throw e; }
   // A design service needs no artwork; everything else needs the buyer's files or a design request.
   const design = row.template.artwork === "none" ? "none" as const : opts.design;
   if (design === "request" && row.service.designFeeMinor == null) throw new OrderError("This printer doesn’t offer design. Upload your artwork instead.");
-  if (design === "upload" && !opts.files.length) throw new OrderError("Upload your design, or ask the printer to design it.");
+  if (design === "upload" && !opts.files.length && !opts.attach?.length) throw new OrderError("Upload your design, or ask the printer to design it.");
   if (opts.sample && row.service.sampleFeeMinor == null) throw new OrderError("This printer doesn’t offer samples for this service.");
   const designFee = design === "request" ? row.service.designFeeMinor ?? 0 : 0;
-  const sampleFee = opts.sample ? row.service.sampleFeeMinor ?? 0 : 0;
+  const sample = opts.sample && !opts.proof;
+  const sampleFee = sample ? row.service.sampleFeeMinor ?? 0 : 0;
   const [commission, settings] = await Promise.all([commissionBps(), sellerSettings(row.service.orgId)]);
   const ship = resolveDelivery(settings, opts);
   const id = randomUUID();
-  const stored: Awaited<ReturnType<typeof storeOrderFile>>[] = [];
+  const stored: StoredFile[] = design === "upload" ? [...(opts.attach ?? [])] : [];
   if (design === "upload") for (const f of opts.files.slice(0, 5)) stored.push(await storeOrderFile(id, f));
   await db.transaction(async (tx) => {
     await tx.insert(schema.orders).values({
       id, kind: "print", buyerOrgId: s.org.id, buyerUserId: s.user.id, sellerOrgId: row.service.orgId, serviceId: row.service.id,
-      title: row.service.title, spec: { template: row.template.id, selection: sel, summary: quote.summary, lines: quote.lines, discountBps: quote.discountBps, discountMinor: quote.discountMinor, kind: row.template.kind, leadTimeDays: row.service.leadTimeDays },
+      title: opts.title ?? row.service.title, spec: { template: row.template.id, selection: opts.proof ? { ...sel, quantity: 1 } : sel, summary: quote.summary, lines: quote.lines, discountBps: quote.discountBps, discountMinor: quote.discountMinor, kind: row.template.kind, leadTimeDays: row.service.leadTimeDays },
       quantity: quote.pieces, currency: row.service.currency, subtotalMinor: quote.totalMinor, designFeeMinor: designFee, sampleFeeMinor: sampleFee,
       totalMinor: quote.totalMinor + designFee + sampleFee + ship.deliveryFeeMinor, commissionBps: commission, depositBps: settings?.depositBps ?? 10000,
-      designMode: design, sampleRequested: opts.sample, notes: opts.notes, ...ship,
+      designMode: design, sampleRequested: sample, notes: opts.notes, ...ship, publicationId: opts.publicationId ?? null, proofCopy: !!opts.proof,
     });
     if (stored.length) await tx.insert(schema.orderFiles).values(stored.map((f) => ({ orderId: id, orgId: s.org.id, purpose: "design", filename: f.filename, mimeType: f.mime, sizeBytes: f.size, storageKey: f.key })));
     await tx.insert(schema.orderEvents).values({ orderId: id, actorOrgId: s.org.id, actorUserId: s.user.id, type: "placed",
-      note: design === "none" ? "" : design === "request" ? "Design requested from the printer." : `${stored.length} design file${stored.length === 1 ? "" : "s"} uploaded.` });
+      note: [opts.proof ? "Proof copy (one copy) from the bookshelf." : opts.publicationId ? "Print run from the bookshelf." : "", design === "none" ? "" : design === "request" ? "Design requested from the printer." : `${stored.length} design file${stored.length === 1 ? "" : "s"} ${opts.attach?.length ? "attached" : "uploaded"}.`].filter(Boolean).join(" ") });
   });
-  return { id, sellerOrgId: row.service.orgId, title: row.service.title };
+  return { id, sellerOrgId: row.service.orgId, title: opts.title ?? row.service.title };
 }
 
 /** Place an order for a supplier's product. */
@@ -179,7 +188,7 @@ export async function step(s: Session, orderId: string, a: { as: "buyer" | "sell
 
 /** Add files to an order (buyer: more artwork; seller: proofs or sample photos) with a timeline note. */
 export async function addFiles(s: Session, orderId: string, purpose: "design" | "proof", files: File[], note: string) {
-  const stored: Awaited<ReturnType<typeof storeOrderFile>>[] = [];
+  const stored: StoredFile[] = [];
   for (const f of files.slice(0, 5)) stored.push(await storeOrderFile(orderId, f));
   if (!stored.length) return;
   await db.transaction(async (tx) => {
