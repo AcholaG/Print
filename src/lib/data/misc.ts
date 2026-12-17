@@ -9,7 +9,7 @@ export async function listProducts({ q, region, orgId }: { q?: string; region?: 
   return db.select({ product: schema.products, supplier: { name: org.name, slug: org.slug, location: org.location } })
     .from(schema.products).innerJoin(org, eq(org.id, schema.products.orgId))
     .where(and(orgId ? eq(schema.products.orgId, orgId) : isNull(org.suspendedAt), region ? eq(org.location, region) : undefined,
-      q ? or(ilike(schema.products.title, `%${q}%`), ilike(schema.products.description, `%${q}%`), ilike(org.name, `%${q}%`)) : undefined))
+      q ? or(ilike(schema.products.title, `%${q}%`), ilike(schema.products.category, `%${q}%`), ilike(schema.products.description, `%${q}%`), ilike(org.name, `%${q}%`)) : undefined))
     .orderBy(desc(schema.products.createdAt)).limit(60);
 }
 

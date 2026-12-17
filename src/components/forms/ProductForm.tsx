@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { createProduct } from "@/app/actions/network";
 import { currencies, productCategories } from "@/lib/accounts";
 import type { ProductOffer } from "@/lib/catalogue";
+import { ListingOptions } from "./ListingOptions";
 import { Field, FormError, Submit } from "./Form";
 
 type TierInput = { id: number; channel: string; size: string; grade: string; quantity: string; price: string };
@@ -11,7 +12,6 @@ type Listing = { id: string; title: string; category: string; description: strin
 
 export function ProductForm({ supplier, listing }: { supplier: boolean; listing?: Listing }) {
   const [state, action] = useActionState(createProduct, undefined);
-  const [delivery, setDelivery] = useState(!!listing?.offer?.delivery);
   const [tiers, setTiers] = useState<TierInput[]>(() => listing?.offer?.tiers.map((tier, id) => ({
     id, channel: tier.channel, size: tier.size, grade: tier.grade, quantity: String(tier.minQuantity), price: String(tier.unitPriceMinor / 100),
   })) ?? []);
@@ -61,19 +61,7 @@ export function ProductForm({ supplier, listing }: { supplier: boolean; listing?
             })}
             <button type="button" className="secondary fit" disabled={tiers.length >= 24} onClick={() => { setTiers((rows) => [...rows, { id: nextId, channel: "retail", size: "", grade: "", quantity: "1", price: "" }]); setNextId(nextId + 1); }}>Add price tier</button>
           </fieldset>
-          <fieldset className="form">
-            <legend>Delivery</legend>
-            <label><input name="delivery" type="checkbox" value="yes" checked={delivery} onChange={(event) => setDelivery(event.target.checked)} /> Offer delivery</label>
-            {delivery ? (
-              <>
-                <Field label="Delivery area" error={e.deliveryArea}><input name="deliveryArea" required maxLength={200} placeholder="e.g. Nairobi County and nearby towns" defaultValue={v?.deliveryArea ?? offer?.delivery?.area} /></Field>
-                <div className="form-row">
-                  <Field label="Delivery fee (optional)" error={e.deliveryFee} hint="Use 0 for free delivery or leave blank to quote."><input name="deliveryFee" inputMode="decimal" defaultValue={v?.deliveryFee ?? (offer?.delivery?.feeMinor == null ? "" : offer.delivery.feeMinor / 100)} /></Field>
-                  <Field label="Timing and terms (optional)" error={e.deliveryTerms}><input name="deliveryTerms" maxLength={400} placeholder="e.g. 2 working days, minimum 5 reams" defaultValue={v?.deliveryTerms ?? offer?.delivery?.terms} /></Field>
-                </div>
-              </>
-            ) : null}
-          </fieldset>
+          <ListingOptions offer={offer} errors={e} />
         </>
       ) : null}
       <Submit>{listing ? "Save changes" : "Save listing"}</Submit>

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { parseCatalogueOptions } from "@/lib/catalogue-options";
 import type { ProductOffer } from "@/lib/catalogue";
 import { db, schema } from "@/db";
 import { canBid, canPost, canPublish, currencies, hasListings, OPPORTUNITY, productCategories, regions, type TenderAudience } from "@/lib/accounts";
@@ -310,7 +311,7 @@ export async function createProduct(_: FormState, form: FormData): Promise<FormS
   if (!hasListings(s.org.kind)) return { error: "Only printing businesses and suppliers list products and services." };
   const blocked = gateWrite(s);
   if (blocked) return { error: blocked };
-  const v = values(form, ["title", "category", "description", "currency", "unit", "deliveryArea", "deliveryTerms", "deliveryFee"]);
+  const v = values(form, ["title", "category", "description", "currency", "unit"]);
   const p = productSchema.safeParse(v);
   if (!p.success) return { errors: fieldErrors(p.error), values: v };
   const editing = String(form.get("productId") ?? "");
@@ -322,8 +323,6 @@ export async function createProduct(_: FormState, form: FormData): Promise<FormS
     const settings = z.object({
       currency: z.enum(currencies as [string, ...string[]]),
       unit: z.string().trim().min(1, "Enter the selling unit.").max(50),
-      deliveryArea: z.string().trim().max(200),
-      deliveryTerms: z.string().trim().max(400),
     }).safeParse(v);
     if (!settings.success) return { errors: fieldErrors(settings.error), values: v };
     const channels = form.getAll("tierChannel");
@@ -348,12 +347,10 @@ export async function createProduct(_: FormState, form: FormData): Promise<FormS
       seen.add(key);
       tiers.push(tier.data);
     }
-    const { currency, unit, deliveryArea, deliveryTerms } = settings.data;
-    const deliveryEnabled = form.get("delivery") === "yes";
-    const fee = v.deliveryFee.trim() ? priceMinor(v.deliveryFee) : null;
-    if (deliveryEnabled && !deliveryArea) return { errors: { deliveryArea: "Enter where you deliver." }, values: v };
-    if (deliveryEnabled && v.deliveryFee.trim() && fee === null) return { errors: { deliveryFee: "Enter a valid delivery fee or leave it blank for a quote." }, values: v };
-    offer = { currency, unit, tiers, delivery: deliveryEnabled ? { area: deliveryArea, terms: deliveryTerms, feeMinor: fee } : null };
+    const { currency, unit } = settings.data;
+    const { errors, services, deliveryOptions } = parseCatalogueOptions(form);
+    if (Object.keys(errors).length) return { errors, values: v };
+    offer = { currency, unit, tiers, delivery: null, services, deliveryOptions };
   }
   const photo = s.org.kind === "supplier" ? filesFrom(form, "photo")[0] : undefined;
   let photoKey: string | undefined;

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { Package } from "lucide-react";
-import type { ProductOffer } from "@/lib/catalogue";
+import { deliveryMethodLabels, deliveryOptionsFor, deliveryZoneLabels, serviceLabels, serviceUnitLabels, type ProductOffer } from "@/lib/catalogue";
 import { money } from "@/lib/format";
 import { mediaUrl } from "@/lib/media-url";
 
@@ -11,6 +11,7 @@ export function ProductCard({ product, supplier, action }: {
   action?: ReactNode;
 }) {
   const { offer } = product;
+  const delivery = deliveryOptionsFor(offer);
   const src = mediaUrl(product.photoKey);
   const tiers = offer?.tiers.slice().sort((a, b) =>
     a.channel.localeCompare(b.channel) || a.size.localeCompare(b.size) || a.grade.localeCompare(b.grade) || a.minQuantity - b.minQuantity);
@@ -36,9 +37,29 @@ export function ProductCard({ product, supplier, action }: {
           </table>
         </div>
       ) : offer ? <p className="muted">Price on request</p> : null}
-      {offer?.delivery ? (
-        <p className="small"><b>Delivery</b> · {offer.delivery.area} · {offer.delivery.feeMinor === null ? "Ask for a delivery quote" : offer.delivery.feeMinor === 0 ? "Free delivery" : money(offer.currency, offer.delivery.feeMinor)}
-          {offer.delivery.terms ? <><br />{offer.delivery.terms}</> : null}</p>
+      {offer?.services?.length ? (
+        <section className="product-options" aria-label="Additional services">
+          <h4>Additional services</h4>
+          <ul>{offer.services.map((service, index) => (
+            <li key={index}>
+              <b>{service.type === "other" ? service.name : serviceLabels[service.type]}</b>
+              <span>{service.rateMinor === null ? "Quote on request" : `${money(offer.currency, service.rateMinor)} per ${serviceUnitLabels[service.unit]}`}</span>
+              {service.terms ? <small>{service.terms}</small> : null}
+            </li>
+          ))}</ul>
+        </section>
+      ) : null}
+      {offer && delivery.length ? (
+        <section className="product-options" aria-label="Delivery options">
+          <h4>Delivery options</h4>
+          <ul>{delivery.map((option, index) => (
+            <li key={index}>
+              <b>{deliveryZoneLabels[option.zone]} · {deliveryMethodLabels[option.method]}</b>
+              <span>{option.area} · {option.feeMinor === null ? "Ask for a delivery quote" : option.feeMinor === 0 ? "Free delivery" : money(offer.currency, option.feeMinor)}</span>
+              {option.terms ? <small>{option.terms}</small> : null}
+            </li>
+          ))}</ul>
+        </section>
       ) : null}
       {action}
     </article>

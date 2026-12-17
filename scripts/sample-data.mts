@@ -77,7 +77,18 @@ const products: ({ org: string } & Pick<typeof schema.products.$inferInsert, "ti
       { channel: "wholesale", size: "A3", grade: "250 gsm", minQuantity: 40, unitPriceMinor: 239_000 },
     ], delivery: { area: "Nairobi County", terms: "Dispatch in 2 working days.", feeMinor: 55_000 } },
   },
-  { org: "soko-paper-and-board", title: "Kraft folding carton board", category: "Packaging materials", description: "Ask for sheet sizes, board weight and a folding sample." },
+  { org: "soko-paper-and-board", title: "Kraft folding carton board", category: "Packaging materials", description: "Ask for sheet sizes, board weight and a folding sample.",
+    offer: { currency: "KES", unit: "sheet", tiers: [], delivery: null,
+      services: [
+        { type: "branding", name: "", unit: "job", rateMinor: null, terms: "Available for bulk carton orders." },
+        { type: "sticker_application", name: "", unit: "square_metre", rateMinor: 35000, terms: "Application to supplied boards." },
+      ],
+      deliveryOptions: [
+        { zone: "within_town", method: "motorbike", area: "Nairobi CBD", feeMinor: 30000, terms: "Small packs only." },
+        { zone: "outside_town", method: "lorry", area: "Nairobi to Nakuru", feeMinor: null, terms: "Quote based on load and delivery address." },
+      ],
+    },
+  },
   { org: "harbour-press-parts", title: "Press maintenance service", category: "Technical services", description: "Inspection, servicing and replacement parts for production presses." },
   { org: "miale-print-studio", title: "Short-run book printing and binding", category: "Other", description: "A5 and A4 books with physical proofing, laminated covers and perfect binding." },
 ];
