@@ -7,11 +7,14 @@ import * as schema from "../src/db/schema.ts";
 import { hashPassword } from "../src/lib/auth/password.ts";
 
 const database = new URL(process.env.DATABASE_URL ?? "postgresql://localhost");
+// Only ever a database named printopia_demo: locally, or (DEMO_REMOTE=1) the hosted demo database on Neon. The live
+// database is never named that, so the seed can't reach it.
+const remote = process.env.DEMO_REMOTE === "1";
+const hostOk = remote ? database.hostname.endsWith(".neon.tech") : ["localhost", "127.0.0.1", "[::1]"].includes(database.hostname);
 if (process.env.NODE_ENV === "production" || process.env.PRINTOPIA_DEMO !== "1" ||
-    !["postgresql:", "postgres:"].includes(database.protocol) ||
-    !["localhost", "127.0.0.1", "[::1]"].includes(database.hostname) ||
+    !["postgresql:", "postgres:"].includes(database.protocol) || !hostOk ||
     database.pathname !== "/printopia_demo") {
-  throw new Error("Set PRINTOPIA_DEMO=1 and point DATABASE_URL to a dedicated local printopia_demo database.");
+  throw new Error("Set PRINTOPIA_DEMO=1 and point DATABASE_URL to a dedicated printopia_demo database (local, or on Neon with DEMO_REMOTE=1).");
 }
 
 const password = process.env.SAMPLE_PASSWORD;
@@ -76,14 +79,17 @@ const products = [
 
 const loginOrgs = new Set(orgs.filter((org) => org.login).map((org) => org.slug));
 const loginId = (slug: string) => password && loginOrgs.has(slug) ? id(`user:${slug}`) : undefined;
-const pool = new Pool({ connectionString: database.href });
+// Remote: Neon's WebSocket driver (transactions over HTTPS, for networks where port 5432 is blocked).
+const pool = remote ? new (await import("@neondatabase/serverless")).Pool({ connectionString: database.href }) : new Pool({ connectionString: database.href });
 try {
   await mkdir(".uploads/posts", { recursive: true });
   for (const { image, org } of posts) {
     if (image) await copyFile(`public/print/${image}.webp`, `.uploads/posts/${id(`photo:${org}`)}.webp`);
   }
   const passwordHash = password ? await hashPassword(password) : undefined;
-  const db = drizzle({ client: pool, schema });
+  const db = remote
+    ? (await import("drizzle-orm/neon-serverless")).drizzle({ client: pool as import("@neondatabase/serverless").Pool, schema }) as unknown as ReturnType<typeof drizzle<typeof schema>>
+    : drizzle({ client: pool as Pool, schema });
   await db.transaction(async (tx) => {
     for (const { login, ...org } of orgs) {
       await tx.insert(schema.organizations).values({ ...org, id: orgId(org.slug), slug: `demo-${org.slug}` }).onConflictDoNothing();
@@ -114,6 +120,8 @@ try {
     await tx.insert(schema.shortlists).values({ orgId: orgId("eastland-retail-group"), memberOrgId: orgId("pearl-sign-textile") }).onConflictDoNothing();
     await tx.insert(schema.opportunityInvitations).values({ opportunityId: opportunityId("invited"), orgId: orgId("pearl-sign-textile") }).onConflictDoNothing();
   });
+  // Hosted demo: post photos go in the demo Worker's R2 bucket under these keys (see README).
+  if (remote) console.log(`Photo keys:\n${posts.filter((p) => p.image).map((p) => `posts/${id(`photo:${p.org}`)}.webp <- public/print/${p.image}.webp`).join("\n")}`);
   console.log(`Sample data loaded: ${orgs.length} profiles, ${opportunities.length} opportunities, ${posts.length} posts and ${products.length} listings${password ? " with demo sign-ins" : ""}.`);
 } finally {
   await pool.end();

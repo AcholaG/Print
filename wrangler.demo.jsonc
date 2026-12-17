@@ -1,0 +1,24 @@
+// The public demo: the same build as the live site, with fictional data in its own database (printopia_demo on Neon)
+// and its own image bucket. Deploy after `npm run build:worker` with:  npm run deploy:demo
+// Secrets (never in this file): npx wrangler secret put DATABASE_URL -c wrangler.demo.jsonc   (the printopia_demo URL)
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "printopia-demo",
+  "workers_dev": true,
+  "main": "custom-worker.ts",
+  "compatibility_date": "2026-11-18",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "printopia-demo-media" }],
+  // No cron: the demo takes no payments and sends nothing to Industrial Journal, and the database can sleep.
+  "triggers": { "crons": [] },
+  "vars": {
+    "APP_URL": "https://printopia-demo.g2achola.workers.dev",
+    "PRINTOPIA_DEMO": "1",
+    "EMAIL_FROM": "Printopia demo <no-reply@example.com>",
+    // The demo never sends real email: messages go to the Worker's logs.
+    "EMAIL_DRIVER": "log",
+    "ALLOW_LOG_EMAIL": "1",
+    "REQUIRE_EMAIL_CONFIRMATION": "0"
+  },
+  "observability": { "enabled": true }
+}

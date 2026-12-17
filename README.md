@@ -26,6 +26,20 @@ The demo includes four printers, two suppliers, a corporate buyer, and an indivi
 
 Use `printer@sample.print.test`, `supplier@sample.print.test`, `corporate@sample.print.test`, or `client@sample.print.test` with the local sample password. `packaging@sample.print.test` and `signage@sample.print.test` offer two additional printer accounts. Reruns keep existing demo records and avoid duplicate fixtures. Seed a fresh demo database to reset sample activity and closing dates.
 
+### Hosted demo
+
+https://printopia-demo.g2achola.workers.dev runs the same build as the live site with `wrangler.demo.jsonc`:
+its own database (`printopia_demo` on the Neon project, never the live `neondb`), its own image bucket
+(`printopia-demo-media`), `PRINTOPIA_DEMO=1` (banner on every page, not indexed), no cron and no real email.
+
+    npm run deploy:demo                                   # same build, demo Worker
+    DATABASE_URL=<printopia_demo url> PRINTOPIA_DEMO=1 DEMO_REMOTE=1 SAMPLE_PASSWORD=<demo password> npm run db:sample
+
+The seed prints the post photo keys; upload each file to `printopia-demo-media` under its key
+(`npx wrangler r2 object put printopia-demo-media/<key> --file public/print/<name>.webp --remote`).
+Closing dates are set relative to the day it was seeded and reruns keep existing rows, so to refresh the demo:
+drop and recreate the `printopia_demo` database in Neon, run the migrations against it, then seed again.
+
 ## Structure
 
 - `src/app/(home)/` marketplace homepage, quote entry and procurement.
