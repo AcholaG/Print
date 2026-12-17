@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bookmark, Menu, Search } from "lucide-react";
+import { Bookmark, ChevronDown, Menu, Search } from "lucide-react";
 import { LogoMark } from "@/components/Logo";
 import { initials } from "@/lib/format";
 
-export type TopLink = { href: string; label: string };
+type NavLink = { href: string; label: string };
+export type TopLink = NavLink | { label: string; children: NavLink[] };
 
-export function Topbar({ account, menu = false, search = true, links }: { account: { name: string } | null; menu?: boolean; search?: boolean; links?: TopLink[] }) {
+export function Topbar({ account, menu = false, search = true, links, action }: { account: { name: string } | null; menu?: boolean; search?: boolean; links?: TopLink[]; action?: NavLink }) {
   return (
     <header className={`topbar${links ? " with-links" : ""}`}>
       {menu ? <label htmlFor="nav-toggle" className="icon-btn mobile-menu" aria-label="Open navigation"><Menu /></label> : null}
@@ -23,7 +24,7 @@ export function Topbar({ account, menu = false, search = true, links }: { accoun
         ) : (
           <>
             <Link className="text-link" href="/sign-in">Sign in</Link>
-            <Link className="primary" href="/sign-up">{links ? "Join Printopia" : "Join"}</Link>
+            <Link className="primary" href={action?.href ?? "/sign-up"}>{action?.label ?? "Join"}</Link>
           </>
         )}
       </div>
@@ -37,7 +38,16 @@ export function TopLinks({ links }: { links: TopLink[] }) {
   return (
     <nav className="toplinks" aria-label="Main">
       {links.map((l) => {
-        const on = l.href === "/" ? path === "/" : path.startsWith(l.href.split("?")[0]);
+        if ("children" in l) {
+          return (
+            <details className="toplinks-group" key={l.label}>
+              <summary>{l.label} <ChevronDown size={14} /></summary>
+              <div>{l.children.map((item) => <Link key={item.href} href={item.href}>{item.label}</Link>)}</div>
+            </details>
+          );
+        }
+        const target = l.href.split("?")[0];
+        const on = !target.includes("#") && (path === target || (target !== "/" && path.startsWith(`${target}/`)));
         return <Link key={l.href} href={l.href} className={on ? "on" : ""} aria-current={on ? "page" : undefined}>{l.label}</Link>;
       })}
     </nav>

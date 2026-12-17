@@ -27,7 +27,7 @@ const types: { value: string; label: string; text: string }[] = [
   { value: "client", label: "Client", text: "Get printing done: post jobs or tenders and compare quotations." },
 ];
 
-export function SignUpForm({ initialType }: { initialType?: string }) {
+export function SignUpForm({ initialType, intent }: { initialType?: string; intent?: "quote" }) {
   const [state, action] = useActionState(signUp, undefined);
   const v = state?.values;
   const startKind = (v?.kind ?? initialType ?? "printer") as OrgKind | "client";
@@ -56,6 +56,7 @@ export function SignUpForm({ initialType }: { initialType?: string }) {
         </fieldset>
       ) : null}
       <input type="hidden" name="kind" value={kind} />
+      {intent ? <input type="hidden" name="intent" value={intent} /> : null}
       {e.kind ? <small className="field-error">{e.kind}</small> : null}
       {kind !== "individual" ? (
         <Field label={kind === "corporate" ? "Company or institution name" : "Business name"} error={e.orgName}><input name="orgName" defaultValue={v?.orgName} maxLength={120} required /></Field>

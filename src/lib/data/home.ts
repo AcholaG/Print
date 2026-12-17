@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { OpportunityKind, OrgKind } from "@/lib/accounts";
 import { today } from "@/lib/format";
@@ -25,10 +25,10 @@ export async function categoryCounts(): Promise<Record<string, number>> {
   return Object.fromEntries(rows.map((r) => [r.slug, r.n]));
 }
 
-/** Printing businesses and suppliers: verified first (most recently verified), then completed profiles, then the newest. */
+/** Printing businesses: verified first (most recently verified), then completed profiles, then the newest. */
 export async function companiesToDiscover(limit = 6) {
   return db.select({ org: o, ...reputationFields }).from(o)
-    .where(and(inArray(o.kind, ["printer", "supplier"]), isNull(o.suspendedAt)))
+    .where(and(eq(o.kind, "printer"), isNull(o.suspendedAt)))
     .orderBy(sql`${o.verifiedAt} desc nulls last`, sql`(${o.description} <> '' and cardinality(${o.categories}) > 0) desc`, desc(o.createdAt)).limit(limit);
 }
 

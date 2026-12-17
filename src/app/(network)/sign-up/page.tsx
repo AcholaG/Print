@@ -7,5 +7,6 @@ import type { Search } from "@/lib/viewer";
 export const metadata: Metadata = { title: "Join Printopia", description: "Create an account as a printing business, supplier or client." };
 export default async function SignUpPage({ searchParams }: { searchParams: Search }) {
   if (await getSession()) redirect("/workspace");
-  return <SignUpForm initialType={(await searchParams).type} />;
+  const { type, intent } = await searchParams;
+  return <SignUpForm initialType={type} intent={intent === "quote" ? intent : undefined} />;
 }

@@ -9,15 +9,27 @@ Install Node.js 20.9 or later and PostgreSQL, then:
     npm install
     cp .env.example .env.local        # set DATABASE_URL
     npm run db:migrate
-    npm run db:sample                 # optional fictional data; set SAMPLE_PASSWORD to create sample sign-ins
     npm run dev
 
 Run `npm run typecheck`, `npm run lint` and `npm run build` before a release. After changing `src/db/schema.ts`, run
 `npm run db:generate` and commit the new migration; never edit an applied migration.
 
+## Seeded marketplace demo
+
+Create a separate local PostgreSQL database named `printopia_demo`. In `.env.local`, set `DATABASE_URL` to that database and set `PRINTOPIA_DEMO=1` to display the fictional-data banner. Set your own `SAMPLE_PASSWORD` (at least 10 characters) if you want to sign in to the sample workspaces.
+
+    npm run db:migrate
+    npm run db:sample
+    npm run dev
+
+The demo includes four printers, two suppliers, a corporate buyer, and an individual buyer. Samples cover public jobs and tenders, an invite-only tender, private bids, a completed job, listings and industry posts. Individual buyers publish print requests through their workspace.
+
+Use `printer@sample.print.test`, `supplier@sample.print.test`, `corporate@sample.print.test`, or `client@sample.print.test` with the local sample password. `packaging@sample.print.test` and `signage@sample.print.test` offer two additional printer accounts. Reruns keep existing demo records and avoid duplicate fixtures. Seed a fresh demo database to reset sample activity and closing dates.
+
 ## Structure
 
-- `src/app/(network)/` public pages: Discover (`/`), `/feed`, `/companies`, `/jobs`, `/tenders`, `/trade`, `/suppliers`, `/opportunities/[id]`, `/messages`, `/saved`, `/sign-in`, `/sign-up`.
+- `src/app/(home)/` marketplace homepage, quote entry and procurement.
+- `src/app/(network)/` public pages: `/feed`, `/companies`, `/jobs`, `/tenders`, `/trade`, `/suppliers`, `/opportunities/[id]`, `/messages`, `/saved`, `/sign-in`, `/sign-up`.
 - `src/app/workspace/` the private portals, one per account type, on the Industrial Journal portal templates.
 - `src/app/actions/` server actions; every write checks the session and the account type.
 - `src/db/` Drizzle schema; `drizzle/` migrations; `src/lib/data/` queries; `src/lib/auth/` sessions and passwords; `src/lib/accounts.ts` account types and permissions.

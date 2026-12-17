@@ -1,85 +1,120 @@
-// Fictional sample data for local development and demos. Never run against the production database.
-// Sample sign-ins are created only when SAMPLE_PASSWORD is set (10+ characters); their emails end in @sample.print.test.
-import { randomBytes, scrypt as scryptCb } from "node:crypto";
-import { promisify } from "node:util";
-import { eq } from "drizzle-orm";
+// Fictional fixtures for a dedicated local Printopia demo database.
+import { createHash } from "node:crypto";
+import { copyFile, mkdir } from "node:fs/promises";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "../src/db/schema.ts";
+import { hashPassword } from "../src/lib/auth/password.ts";
 
-if (process.env.NODE_ENV === "production" && process.env.ALLOW_SAMPLE !== "1") throw new Error("Refusing to load sample data in production.");
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-const db = drizzle({ client: pool, schema });
-const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
-async function hash(pw: string) {
-  const salt = randomBytes(16);
-  const h = await scrypt(pw.normalize("NFKC"), salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
-  return ["scrypt", 16384, 8, 1, salt.toString("base64url"), h.toString("base64url")].join("$");
+const database = new URL(process.env.DATABASE_URL ?? "postgresql://localhost");
+if (process.env.NODE_ENV === "production" || process.env.PRINTOPIA_DEMO !== "1" ||
+    !["postgresql:", "postgres:"].includes(database.protocol) ||
+    !["localhost", "127.0.0.1", "[::1]"].includes(database.hostname) ||
+    database.pathname !== "/printopia_demo") {
+  throw new Error("Set PRINTOPIA_DEMO=1 and point DATABASE_URL to a dedicated local printopia_demo database.");
 }
-const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
-
-type Kind = "printer" | "supplier" | "corporate" | "individual";
-const orgs: { categories: string[]; slug: string; kind: Kind; name: string; location: string; description: string; services: string[]; login?: string }[] = [
-  { categories: ["commercial", "packaging", "books", "finishing"], slug: "precision-print-studio", kind: "printer", name: "Precision Print Studio", location: "Nairobi, Kenya", description: "Commercial print, packaging and finishing for growing brands.", services: ["Offset printing", "Packaging", "Book production"], login: "printer" },
-  { categories: ["labels", "packaging", "finishing"], slug: "kigali-label-works", kind: "printer", name: "Kigali Label Works", location: "Kigali, Rwanda", description: "Specialist labels, flexible packaging and finishing.", services: ["Labels", "Digital printing", "Lamination"] },
-  { categories: ["books", "commercial"], slug: "lakeview-press", kind: "printer", name: "Lakeview Press", location: "Kisumu, Kenya", description: "Books, exercise books and school materials.", services: ["Book printing", "Perfect binding", "Exercise books"] },
-  { categories: ["paper", "inks"], slug: "regional-paper-supply", kind: "supplier", name: "Regional Paper Supply", location: "Nairobi, Kenya", description: "Wholesale substrates and consumables for commercial printers.", services: ["Paper", "Kraft board", "Consumables"], login: "supplier" },
-  { categories: ["machinery", "technical-services"], slug: "press-equipment-east-africa", kind: "supplier", name: "Press Equipment East Africa", location: "Dar es Salaam, Tanzania", description: "Production equipment and specialist maintenance.", services: ["Machinery", "Spare parts", "Maintenance"] },
-  { categories: ["paper", "packaging-materials"], slug: "highland-board-and-paper", kind: "supplier", name: "Highland Board & Paper", location: "Nairobi, Kenya", description: "Coated papers, boards and cut-to-size sheets.", services: ["Coated paper", "Duplex board", "Sheeting"] },
-  { categories: [], slug: "eastland-retail-group", kind: "corporate", name: "Eastland Retail Group", location: "Kampala, Uganda", description: "Retail procurement and regional distribution.", services: [], login: "corporate" },
-  { categories: [], slug: "sample-author", kind: "individual", name: "Sample Author", location: "Nairobi, Kenya", description: "Independent author publishing a first novel.", services: [], login: "client" },
-];
 
 const password = process.env.SAMPLE_PASSWORD;
 if (password && password.length < 10) throw new Error("SAMPLE_PASSWORD must be at least 10 characters.");
-const ids: Record<string, string> = {};
-for (const o of orgs) {
-  const [row] = await db.insert(schema.organizations).values({ slug: o.slug, kind: o.kind, name: o.name, location: o.location, description: o.description, services: o.services, categories: o.categories })
-    .onConflictDoUpdate({ target: schema.organizations.slug, set: { name: o.name } }).returning({ id: schema.organizations.id });
-  ids[o.slug] = row.id;
-  if (password && o.login) {
-    const email = `${o.login}@sample.print.test`;
-    const [u] = await db.insert(schema.users).values({ email, name: `Sample ${o.login}`, passwordHash: await hash(password), emailVerifiedAt: new Date() })
-      .onConflictDoNothing().returning({ id: schema.users.id });
-    if (u) await db.insert(schema.memberships).values({ orgId: row.id, userId: u.id, role: "owner" }).onConflictDoNothing();
-  }
-}
 
-const existing = await db.select({ id: schema.opportunities.id }).from(schema.opportunities).limit(1);
-if (!existing.length) {
-  await db.insert(schema.posts).values([
-    { orgId: ids["precision-print-studio"], kind: "portfolio", body: "A new run of premium retail packaging is ready for delivery. We have spare capacity for carton packaging and commercial print this month." },
-    { orgId: ids["regional-paper-supply"], kind: "announcement", body: "Coated art paper, kraft boards and duplex boards in stock for wholesale. Message us for specifications." },
-    { orgId: ids["kigali-label-works"], kind: "update", body: "Looking for trade printing partners in label and packaging across East Africa." },
-  ]);
-  const ops = await db.insert(schema.opportunities).values([
-    { orgId: ids["sample-author"], kind: "print_job", title: "1,000 A5 paperback books", specifications: "240 pages, black and white interior, full-colour cover, perfect binding. Include proofs and delivery in Nairobi.", quantity: "1,000 copies", location: "Nairobi, Kenya", currency: "KES", budgetMinor: 15_000_000, closesOn: day(20) },
-    { orgId: ids["eastland-retail-group"], kind: "tender", title: "Branded retail shopping bags", specifications: "Custom printed paper shopping bags in three sizes. Provide material specifications, production schedule and references.", quantity: "20,000 bags", location: "Kampala, Uganda", currency: "UGX", closesOn: day(30) },
-    { orgId: ids["precision-print-studio"], kind: "supply_request", title: "Coated art paper, 150 and 250 gsm", specifications: "Quote both weights. Specify pack sizes, stock on hand and delivery.", quantity: "500 reams", location: "Nairobi, Kenya", currency: "KES", closesOn: day(10) },
-    { orgId: ids["kigali-label-works"], kind: "trade_printing", title: "Label production partner", specifications: "Confidential trade production for a label run. Include lead time and finishing capability.", quantity: "50,000 labels", location: "Kigali, Rwanda", currency: "RWF", closesOn: day(25) },
-  ]).returning({ id: schema.opportunities.id, kind: schema.opportunities.kind });
-  const supply = ops.find((o) => o.kind === "supply_request")!.id;
-  const book = ops.find((o) => o.kind === "print_job")!.id;
-  await db.insert(schema.bids).values([
-    { opportunityId: supply, orgId: ids["regional-paper-supply"], amountMinor: 124_000_000, currency: "KES", leadTimeDays: 3, details: "Both weights in stock. Delivery within Nairobi included." },
-    { opportunityId: supply, orgId: ids["highland-board-and-paper"], amountMinor: 131_500_000, currency: "KES", leadTimeDays: 2, details: "Cut to size at no extra charge." },
-    { opportunityId: book, orgId: ids["lakeview-press"], amountMinor: 13_800_000, currency: "KES", leadTimeDays: 10, details: "80 gsm bond interior, 250 gsm matt laminated cover." },
-  ]);
-  // Two finished jobs with fictional reviews, so the reputation display has something to show.
-  const done = [
-    { buyer: "sample-author", printer: "lakeview-press", title: "Event programmes, 300 copies", amount: 4_500_000, rating: 5, body: "Clear proofs and delivered a day early." },
-    { buyer: "eastland-retail-group", printer: "precision-print-studio", title: "Shelf wobblers for a promotion", amount: 18_000_000, rating: 4, body: "Good finish; one carton arrived late." },
-  ];
-  for (const d of done) {
-    const [op] = await db.insert(schema.opportunities).values({ orgId: ids[d.buyer], kind: "print_job", title: d.title, specifications: "Completed sample job.", quantity: "As agreed", location: "Nairobi, Kenya", currency: "KES", closesOn: day(-30), status: "awarded", completedAt: new Date(Date.now() - 10 * 86400000) }).returning({ id: schema.opportunities.id });
-    const [bid] = await db.insert(schema.bids).values({ opportunityId: op.id, orgId: ids[d.printer], amountMinor: d.amount, currency: "KES", leadTimeDays: 7, details: "Sample quotation.", status: "awarded" }).returning({ id: schema.bids.id });
-    await db.update(schema.opportunities).set({ awardedBidId: bid.id }).where(eq(schema.opportunities.id, op.id));
-    await db.insert(schema.reviews).values({ opportunityId: op.id, reviewerOrgId: ids[d.buyer], revieweeOrgId: ids[d.printer], rating: d.rating, body: d.body });
-  }
-  await db.insert(schema.products).values([
-    { orgId: ids["regional-paper-supply"], title: "Coated art paper", category: "Paper & substrates", description: "Wholesale sheets in multiple weights." },
-    { orgId: ids["press-equipment-east-africa"], title: "Press maintenance contracts", category: "Technical services", description: "Preventive servicing, spare parts and installation." },
-  ]);
+// Stable IDs let the seed be retried without duplicating rows or replacing demo activity.
+function id(key: string) {
+  const hex = createHash("sha256").update(`printopia-demo-v1:${key}`).digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
-await pool.end();
-console.log(`Sample data loaded${password ? " with sign-ins (@sample.print.test)" : ""}.`);
+const orgId = (slug: string) => id(`org:${slug}`);
+const opportunityId = (key: string) => id(`opportunity:${key}`);
+const bidId = (op: string, org: string) => id(`bid:${op}:${org}`);
+const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+
+const orgs: (Pick<typeof schema.organizations.$inferInsert, "slug" | "kind" | "name" | "location" | "description" | "services" | "categories"> & { login?: string })[] = [
+  { slug: "miale-print-studio", kind: "printer", name: "Miale Print Studio", location: "Nairobi, Kenya", categories: ["books", "commercial", "finishing"], services: ["Offset printing", "Perfect binding"], description: "Books, reports and catalogues with physical proofs and short-run finishing.", login: "printer" },
+  { slug: "kijani-carton-works", kind: "printer", name: "Kijani Carton Works", location: "Mombasa, Kenya", categories: ["packaging", "labels"], services: ["Food cartons", "Corrugated mailers"], description: "Custom cartons, mailers and printed sleeves for retail and food brands.", login: "packaging" },
+  { slug: "pearl-sign-textile", kind: "printer", name: "Pearl Sign & Textile", location: "Kampala, Uganda", categories: ["signage", "textiles", "commercial"], services: ["Roll-up banners", "Screen printing"], description: "Event signage, branded uniforms and short-run promotional printing.", login: "signage" },
+  { slug: "kigali-label-works", kind: "printer", name: "Kigali Label Works", location: "Kigali, Rwanda", categories: ["labels", "packaging", "finishing"], services: ["Roll labels", "Water-resistant finishes"], description: "Label production and finishing for cosmetics, beverages and food packaging." },
+  { slug: "soko-paper-and-board", kind: "supplier", name: "Soko Paper & Board", location: "Nairobi, Kenya", categories: ["paper", "packaging-materials", "inks"], services: ["Coated art paper", "Kraft board", "Cut-to-size"], description: "Wholesale substrates and press consumables for commercial printers.", login: "supplier" },
+  { slug: "harbour-press-parts", kind: "supplier", name: "Harbour Press Parts", location: "Dar es Salaam, Tanzania", categories: ["machinery", "technical-services"], services: ["Spare parts", "Preventive maintenance"], description: "Equipment service, installation and parts for print production teams." },
+  { slug: "eastland-retail-group", kind: "corporate", name: "Eastland Retail Group", location: "Kampala, Uganda", description: "Regional retailer sourcing recurring packaging, signage and campaign print.", login: "corporate" },
+  { slug: "amina-sample-author", kind: "individual", name: "Amina (Sample Author)", location: "Nairobi, Kenya", description: "Independent author planning a paperback launch.", login: "client" },
+];
+
+const posts: { org: string; kind: typeof schema.posts.$inferInsert.kind; body: string; image?: string }[] = [
+  { org: "miale-print-studio", kind: "portfolio", body: "A short-run catalogue proof with a matte cover and thread-sewn binding. We can supply a physical proof before the full run.", image: "books" },
+  { org: "kijani-carton-works", kind: "portfolio", body: "Three carton styles for a takeaway packaging brief. We check board stiffness and closure fit before sending production proofs.", image: "packaging" },
+  { org: "pearl-sign-textile", kind: "portfolio", body: "Roll-up displays and event signage for a trade exhibition. We can provide hardware and replacement prints.", image: "signage" },
+  { org: "kigali-label-works", kind: "portfolio", body: "A roll-label sample set. We can quote different adhesives for chilled jars and dry shelf products.", image: "labels" },
+  { org: "soko-paper-and-board", kind: "announcement", body: "150 gsm and 250 gsm coated stock are available in full sheets and cut sizes. Include grain direction in your request." },
+  { org: "eastland-retail-group", kind: "announcement", body: "We are collecting production schedules and paper specifications for the next retail packaging run. See our open tender for the quantities." },
+];
+
+const opportunities: ({ key: string; org: string; days: number } & Pick<typeof schema.opportunities.$inferInsert, "kind" | "title" | "quantity" | "specifications" | "location" | "currency" | "visibility" | "status" | "completedAt">)[] = [
+  { key: "boxes", org: "eastland-retail-group", kind: "print_job", title: "2,000 branded takeaway boxes", quantity: "2,000 boxes", location: "Nairobi, Kenya", currency: "KES", days: 14, specifications: "Two sizes, single-colour exterior print on food-grade kraft board. Include a dieline, a physical sample and delivery." },
+  { key: "books", org: "amina-sample-author", kind: "print_job", title: "500 A5 paperback books", quantity: "500 copies", location: "Nairobi, Kenya", currency: "KES", days: 21, specifications: "240 black-and-white pages, full-colour matte cover and perfect binding. Quote a physical proof and delivery separately." },
+  { key: "bags", org: "eastland-retail-group", kind: "tender", title: "Branded retail shopping bags", quantity: "20,000 bags", location: "Kampala, Uganda", currency: "UGX", days: 28, specifications: "Quote three sizes of printed paper bags. Provide paper weight, handle specification, staged delivery and a sample schedule." },
+  { key: "labels", org: "eastland-retail-group", kind: "tender", title: "5,000 waterproof product labels", quantity: "5,000 labels", location: "Mombasa, Kenya", currency: "KES", days: 17, specifications: "Full-colour roll labels for chilled jars. Specify permanent adhesive and winding direction." },
+  { key: "invited", org: "eastland-retail-group", kind: "tender", title: "Store display signage pilot", quantity: "30 sets", location: "Kampala, Uganda", currency: "UGX", days: 12, visibility: "invited", specifications: "Quote one proof and sets of counter cards and shelf strips for six shops." },
+  { key: "paper", org: "miale-print-studio", kind: "supply_request", title: "Coated art paper, 150 and 250 gsm", quantity: "80 reams", location: "Nairobi, Kenya", currency: "KES", days: 9, specifications: "Quote both weights. Include availability, grain direction, pack sizes and delivery." },
+  { key: "trade", org: "kijani-carton-works", kind: "trade_printing", title: "Overflow print run for instruction leaflets", quantity: "8,000 leaflets", location: "Mombasa, Kenya", currency: "KES", days: 11, specifications: "Double-sided A6 on 120 gsm stock. Include trimming, packing and your earliest dispatch date." },
+  { key: "programme", org: "amina-sample-author", kind: "print_job", title: "Launch event programmes", quantity: "300 copies", location: "Nairobi, Kenya", currency: "KES", days: -30, status: "awarded", completedAt: new Date(Date.now() - 864_000_000), specifications: "Completed sample order for folded event programmes." },
+];
+
+const quotations = [
+  { op: "boxes", org: "kijani-carton-works", currency: "KES", amountMinor: 9_750_000, leadTimeDays: 10, details: "Includes a board sample and pre-production proof." },
+  { op: "books", org: "miale-print-studio", currency: "KES", amountMinor: 11_200_000, leadTimeDays: 12, details: "Includes one physical proof and delivery in Nairobi." },
+  { op: "bags", org: "kijani-carton-works", currency: "UGX", amountMinor: 2_260_000_000, leadTimeDays: 20, details: "Includes two scheduled dispatches to Kampala." },
+  { op: "bags", org: "pearl-sign-textile", currency: "UGX", amountMinor: 2_400_000_000, leadTimeDays: 15, details: "Single delivery with production approval before printing." },
+  { op: "paper", org: "soko-paper-and-board", currency: "KES", amountMinor: 18_650_000, leadTimeDays: 3, details: "Both weights in stock. Loading and Nairobi delivery included." },
+  { op: "programme", org: "miale-print-studio", currency: "KES", amountMinor: 1_800_000, leadTimeDays: 6, details: "Artwork check, print proof and delivery included." },
+];
+
+const products = [
+  { org: "soko-paper-and-board", title: "Coated art paper sheets", category: "Paper & substrates", description: "Full sheets and cut sizes in 150 gsm or 250 gsm." },
+  { org: "soko-paper-and-board", title: "Kraft folding carton board", category: "Packaging materials", description: "Ask for sheet sizes, board weight and a folding sample." },
+  { org: "harbour-press-parts", title: "Press maintenance service", category: "Technical services", description: "Inspection, servicing and replacement parts for production presses." },
+  { org: "miale-print-studio", title: "Short-run book printing and binding", category: "Other", description: "A5 and A4 books with physical proofing, laminated covers and perfect binding." },
+];
+
+const loginOrgs = new Set(orgs.filter((org) => org.login).map((org) => org.slug));
+const loginId = (slug: string) => password && loginOrgs.has(slug) ? id(`user:${slug}`) : undefined;
+const pool = new Pool({ connectionString: database.href });
+try {
+  await mkdir(".uploads/posts", { recursive: true });
+  for (const { image, org } of posts) {
+    if (image) await copyFile(`public/print/${image}.webp`, `.uploads/posts/${id(`photo:${org}`)}.webp`);
+  }
+  const passwordHash = password ? await hashPassword(password) : undefined;
+  const db = drizzle({ client: pool, schema });
+  await db.transaction(async (tx) => {
+    for (const { login, ...org } of orgs) {
+      await tx.insert(schema.organizations).values({ ...org, id: orgId(org.slug), slug: `demo-${org.slug}` }).onConflictDoNothing();
+      if (login && passwordHash) {
+        const userId = id(`user:${org.slug}`);
+        await tx.insert(schema.users).values({ id: userId, email: `${login}@sample.print.test`, name: org.name, passwordHash, emailVerifiedAt: new Date(), emailNotifications: false }).onConflictDoNothing();
+        await tx.insert(schema.memberships).values({ orgId: orgId(org.slug), userId, role: "owner" }).onConflictDoNothing();
+      }
+    }
+    await tx.insert(schema.posts).values(posts.map(({ org, image, ...post }) => ({
+      ...post, id: id(`post:${org}`), orgId: orgId(org),
+      authorUserId: loginId(org),
+      imageKeys: image ? [`posts/${id(`photo:${org}`)}.webp`] : [],
+    }))).onConflictDoNothing();
+    const inserted = await tx.insert(schema.opportunities).values(opportunities.map(({ key, org, days, ...op }) => ({
+      ...op, id: opportunityId(key), orgId: orgId(org), closesOn: day(days),
+      createdBy: loginId(org),
+      awardedBidId: key === "programme" ? bidId(key, "miale-print-studio") : undefined,
+    }))).onConflictDoNothing().returning({ id: schema.opportunities.id });
+    await tx.insert(schema.bids).values(quotations.map(({ org, op, ...bid }) => ({
+      ...bid, id: bidId(op, org), orgId: orgId(org), opportunityId: opportunityId(op),
+      status: op === "programme" ? "awarded" as const : "submitted" as const,
+    }))).onConflictDoNothing();
+    if (inserted.some((row) => row.id === opportunityId("programme"))) {
+      await tx.insert(schema.reviews).values({ opportunityId: opportunityId("programme"), reviewerOrgId: orgId("amina-sample-author"), revieweeOrgId: orgId("miale-print-studio"), rating: 5, body: "The fold and finish matched the proof. Delivery was on time." });
+    }
+    await tx.insert(schema.products).values(products.map(({ org, ...product }) => ({ ...product, id: id(`product:${product.title}`), orgId: orgId(org) }))).onConflictDoNothing();
+    await tx.insert(schema.shortlists).values({ orgId: orgId("eastland-retail-group"), memberOrgId: orgId("pearl-sign-textile") }).onConflictDoNothing();
+    await tx.insert(schema.opportunityInvitations).values({ opportunityId: opportunityId("invited"), orgId: orgId("pearl-sign-textile") }).onConflictDoNothing();
+  });
+  console.log(`Sample data loaded: ${orgs.length} profiles, ${opportunities.length} opportunities, ${posts.length} posts and ${products.length} listings${password ? " with demo sign-ins" : ""}.`);
+} finally {
+  await pool.end();
+}

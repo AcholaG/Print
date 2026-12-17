@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { regions } from "@/lib/accounts";
+import { canPost, regions } from "@/lib/accounts";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession, deleteSession } from "@/lib/auth/session";
 import { requireSession, requireSignedIn } from "@/lib/auth";
@@ -48,6 +48,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   });
   await createSession(userId);
   await sendVerification({ id: userId, email, name }).catch((e) => console.error("[signup] verification email", e instanceof Error ? e.message : e));
+  if (form.get("intent") === "quote" && canPost(kind, "print_job")) redirect("/workspace/requests/new?kind=job");
   redirect("/workspace?welcome=1");
 }
 
