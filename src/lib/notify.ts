@@ -3,12 +3,18 @@ import { after } from "next/server";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { appUrl, layout, sendEmail } from "@/lib/email";
+import { pushToUsers } from "@/lib/push";
 
 /**
  * Transactional notifications to an organization's people: verified addresses that have notifications on.
  * Sent after the response (next/server `after`), so a slow or failed email never blocks or breaks the action.
  * These are account notifications about the recipient's own work, never marketing.
  */
+/** Everyone in these organizations, for push (the app asks permission on the phone; no email setting applies). */
+async function members(orgIds: string[]) {
+  return db.select({ orgId: schema.memberships.orgId, userId: schema.memberships.userId }).from(schema.memberships).where(inArray(schema.memberships.orgId, orgIds));
+}
+
 async function recipients(orgIds: string[]) {
   if (!orgIds.length) return [] as { orgId: string; email: string; name: string }[];
   return db.select({ orgId: schema.memberships.orgId, email: schema.users.email, name: schema.users.name })
@@ -29,6 +35,16 @@ function deliver(orgIds: string[], note: Note | ((orgId: string) => Note)) {
         await sendEmail({ to: [p.email], subject: n.subject, html, text }).catch((e) => console.error("[notify]", e instanceof Error ? e.message : e));
       }
     } catch (e) { console.error("[notify]", e instanceof Error ? e.message : e); }
+    // The same notification on the app, for members with a phone signed in.
+    try {
+      if (!orgIds.length) return;
+      const people = await members(orgIds);
+      const orgOf = new Map(people.map((p) => [p.userId, p.orgId]));
+      await pushToUsers(people.map((p) => p.userId), (userId) => {
+        const n = typeof note === "function" ? note(orgOf.get(userId)!) : note;
+        return { title: n.heading, body: n.lines[0] ?? n.subject, path: n.button.path };
+      });
+    } catch (e) { console.error("[push]", e instanceof Error ? e.message : e); }
   });
 }
 
