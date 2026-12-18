@@ -51,6 +51,10 @@ drop and recreate the `printopia_demo` database in Neon, run the migrations agai
   the transaction charge. Set `PAYSTACK_SECRET_KEY`; webhook `<APP_URL>/api/webhooks/paystack`. Until then sellers
   record payments made to them directly.
 
+## Mobile app API
+
+The Printopia app ([AcholaG/PrintApp](https://github.com/AcholaG/PrintApp), Expo) talks to this server through a JSON API at `/api/v1` with bearer tokens. See [docs/API.md](docs/API.md).
+
 ## Structure
 
 - `src/app/(home)/` marketplace homepage, quote entry and procurement.

@@ -34,6 +34,7 @@ export async function GET(req: Request) {
     await db.execute(sql`delete from sessions where expires_at < now()`);
     await db.execute(sql`delete from email_tokens where expires_at < now() - interval '7 days'`);
     await db.execute(sql`delete from integration_nonces where created_at < now() - interval '1 day'`);
+    await db.execute(sql`delete from sign_in_failures where created_at < now() - interval '1 day'`);
     await db.execute(sql`delete from invitations where accepted_at is null and expires_at < now() - interval '30 days'`);
     return "ok";
   });

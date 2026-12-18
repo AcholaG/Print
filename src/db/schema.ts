@@ -57,8 +57,18 @@ export const sessions = pgTable("sessions", {
   tokenHash: text("token_hash").primaryKey(),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  // web: cookie session; mobile: bearer token for the Printopia app (device is the name the app gave).
+  client: text("client").notNull().default("web"),
+  device: text("device").notNull().default(""),
   createdAt: created(),
 }, (t) => [index("sessions_user").on(t.userId)]);
+
+// Failed sign-ins (web and app), to slow down password guessing. Only recent rows matter; the cron clears old ones.
+export const signInFailures = pgTable("sign_in_failures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull(),
+  createdAt: created(),
+}, (t) => [index("sign_in_failures_email").on(t.email, t.createdAt)]);
 
 export const organizations = pgTable("organizations", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -505,3 +515,13 @@ export const publicationFiles = pgTable("publication_files", {
   current: boolean("current").notNull().default(true),
   createdAt: created(),
 }, (t) => [index("publication_files_pub").on(t.publicationId), check("publication_file_purpose", sql`${t.purpose} in ('interior', 'cover')`)]);
+
+// Phones signed in to the Printopia app that accept push notifications (Expo push tokens). Removed on sign-out or
+// when Expo reports the token is no longer registered.
+export const pushDevices = pgTable("push_devices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  platform: text("platform").notNull().default(""),
+  createdAt: created(),
+}, (t) => [index("push_devices_user").on(t.userId)]);

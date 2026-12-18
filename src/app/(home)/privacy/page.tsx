@@ -32,6 +32,7 @@ export default function PrivacyPage() {
             <tr><td>Business verification</td><td>The registration number, tax PIN if given, and registration document you send us.</td></tr>
             <tr><td>Orders</td><td>What you ordered or sold, prices, quantities, notes, delivery address, the order’s timeline, and design files, proofs and sample photos (kept in private storage, shared only between the buyer, the seller and Printopia staff).</td></tr>
             <tr><td>Print on Demand</td><td>Items you set up to print (name, publisher, version and specification) and their inside-page and cover files, kept in private storage. Only your organization can see them; the files go to a printer only when you order from that printer, and stay with that order.</td></tr>
+            <tr><td>Printopia app</td><td>When you sign in on the app: the device name it reports and a sign-in token (stored hashed). If you allow notifications, a push token from Expo, our notification provider, used only to send you the same account notifications we email (never marketing). Signing out or turning notifications off removes it.</td></tr>
             <tr><td>Order payments and payouts</td><td>Amounts, status and Paystack references for order payments. For sellers: the bank, the last four digits of the account and the account name, and a Paystack subaccount code; the full account number goes to Paystack.</td></tr>
             <tr><td>Plan payments</td><td>The plan, amount, currency, status and Paystack reference. Card and mobile-money details go to Paystack, not to us.</td></tr>
             <tr><td>Sign-in and security</td><td>A session cookie and session records (stored as hashes), one-time email links (stored as hashes), and technical logs our hosting provider keeps when you use the site, such as IP address, browser and the page requested.</td></tr>
@@ -69,6 +70,7 @@ export default function PrivacyPage() {
           <li><b>Cloudflare</b>: hosting, security, and storage of logos and photos.</li>
           <li><b>Neon</b>: our database.</li>
           <li><b>Resend</b>: sending emails.</li>
+          <li><b>Expo</b>: delivering push notifications to the Printopia app (it receives the push token and the notification text).</li>
           <li><b>Paystack</b>: processing order and plan payments, and paying sellers (Paystack receives the seller’s bank account details).</li>
         </ul>
         <p><b>Industrial Journal:</b> for tenders that came from Industrial Journal, the bids on them (business name, price, lead time and terms, with the business’s jobs completed and rating) are shared with Industrial Journal so the manufacturer can compare and award there.</p>

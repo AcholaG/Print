@@ -2,7 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { TERMS_VERSION } from "@/lib/legal";
 
-export type AcceptanceMethod = "sign_up" | "invitation" | "prompt";
+export type AcceptanceMethod = "sign_up" | "invitation" | "prompt" | "app_sign_up" | "app_prompt";
 
 /**
  * One statement that records an acceptance of the current Terms of use and Privacy policy: a history row (once per
