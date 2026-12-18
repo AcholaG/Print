@@ -1,0 +1,35 @@
+// Cloudflare Workers configuration for Printopia (built with OpenNext).
+//   npm run preview   build and run the Worker locally
+//   npm run deploy    build, embed the static files, and deploy to Cloudflare
+// Secrets (never in this file): npx wrangler secret put DATABASE_URL  (also CRON_SECRET, RESEND_API_KEY,
+// PAYSTACK_SECRET_KEY, IJ_SHARED_SECRET). Plain settings are in "vars" below.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "printopia",
+  "workers_dev": true,
+  // Keep variables set in the Cloudflare dashboard (e.g. the LEGAL_* details) when deploying.
+  "keep_vars": true,
+  "main": "custom-worker.ts",
+  "compatibility_date": "2026-11-18",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // No "assets" binding: the ~24 static files are built into the Worker (scripts/embed-assets.mjs, custom-worker.ts).
+  // Logos and post photos (src/lib/storage.ts). Served through /media, never directly.
+  // MEDIA: public images served through /media. FILES: private order files (designs, proofs), served only to the order's two sides.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "print-media" }, { "binding": "FILES", "bucket_name": "printopia-files" }],
+  // Hourly, at minute 7: payment re-checks, Industrial Journal events, clean-up. Hourly so Neon can scale to zero.
+  "triggers": { "crons": ["7 * * * *"] },
+  "vars": {
+    "APP_URL": "https://printopia.g2achola.workers.dev",
+    "EMAIL_FROM": "Printopia <no-reply@example.com>",
+    // Until RESEND_API_KEY is set (npx wrangler secret put RESEND_API_KEY) and EMAIL_FROM uses a domain verified in
+    // Resend, emails are written to the Worker's logs instead of being sent. Remove these two lines then.
+    "EMAIL_DRIVER": "log",
+    "ALLOW_LOG_EMAIL": "1",
+    // Temporary, while no real email can be sent: accounts can post without confirming their email. Set to "1"
+    // (or remove) once email sending works.
+    "REQUIRE_EMAIL_CONFIRMATION": "0"
+    // About / Terms / Privacy details: add when known, e.g. "LEGAL_ENTITY_NAME": "…", "LEGAL_CONTACT_EMAIL": "…",
+    // "LEGAL_POSTAL_ADDRESS": "…", and "LEGAL_PAGES_FINAL": "1" once a lawyer has reviewed the pages.
+  },
+  "observability": { "enabled": true }
+}

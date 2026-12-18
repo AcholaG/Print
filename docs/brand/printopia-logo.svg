@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172 32" role="img" aria-label="Printopia">
+  <rect width="32" height="32" rx="8" fill="#1460b6"/>
+  <rect x="9.2" y="6.3" width="4.2" height="18.7" rx="2.1" fill="#fff"/>
+  <circle cx="17.6" cy="13.6" r="5.3" fill="none" stroke="#fff" stroke-width="4.2"/>
+  <circle cx="17.6" cy="13.6" r="1.5" fill="#5fd0ff"/>
+  <text x="41" y="24" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="24" letter-spacing="-1.2" fill="#102c50">Printopia</text>
+</svg>

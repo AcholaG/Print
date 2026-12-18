@@ -1,0 +1,1 @@
+ALTER TABLE "organizations" ADD COLUMN "categories" text[] DEFAULT '{}'::text[] NOT NULL;
