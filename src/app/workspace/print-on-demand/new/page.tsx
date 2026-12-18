@@ -6,5 +6,5 @@ import { requireSession } from "@/lib/auth";
 export default async function NewPublicationPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   await requireSession();
   const { type } = await searchParams;
-  return <><p className="crumbs"><Link href="/workspace/books">Bookshelf</Link> / New</p><PageHead title="Add a title" intro="No prices here: once it’s on your bookshelf, every printer offering this product prices it for you." /><PublicationForm initialType={type} /></>;
+  return <><p className="crumbs"><Link href="/workspace/print-on-demand">Print on Demand</Link> / New</p><PageHead title="Add an item" intro="No prices here: once it’s saved, every printer offering this product prices it for you." /><PublicationForm initialType={type} /></>;
 }

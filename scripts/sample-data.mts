@@ -40,7 +40,7 @@ const orgs: (Pick<typeof schema.organizations.$inferInsert, "slug" | "kind" | "n
   { slug: "soko-paper-and-board", kind: "supplier", name: "Soko Paper & Board", location: "Nairobi, Kenya", categories: ["paper", "packaging-materials", "inks"], services: ["Coated art paper", "Kraft board", "Cut-to-size"], description: "Wholesale substrates and press consumables for commercial printers.", login: "supplier" },
   { slug: "harbour-press-parts", kind: "supplier", name: "Harbour Press Parts", location: "Dar es Salaam, Tanzania", categories: ["machinery", "technical-services"], services: ["Spare parts", "Preventive maintenance"], description: "Equipment service, installation and parts for print production teams." },
   { slug: "eastland-retail-group", kind: "corporate", name: "Eastland Retail Group", location: "Kampala, Uganda", description: "Regional retailer sourcing recurring packaging, signage and campaign print.", login: "corporate" },
-  { slug: "amina-sample-author", kind: "individual", name: "Amina (Sample Author)", location: "Nairobi, Kenya", description: "Independent author planning a paperback launch.", login: "client" },
+  { slug: "amina-sample-author", kind: "individual", name: "Amina (Sample Client)", location: "Nairobi, Kenya", description: "Small publisher printing paperbacks and booklets in short runs.", login: "client" },
 ];
 
 const posts: { org: string; kind: typeof schema.posts.$inferInsert.kind; body: string; image?: string }[] = [
@@ -130,10 +130,12 @@ try {
     : drizzle({ client: pool as Pool, schema });
   await db.transaction(async (tx) => {
     for (const { login, ...org } of orgs) {
-      await tx.insert(schema.organizations).values({ ...org, id: orgId(org.slug), slug: `demo-${org.slug}` }).onConflictDoNothing();
+      await tx.insert(schema.organizations).values({ ...org, id: orgId(org.slug), slug: `demo-${org.slug}` })
+        .onConflictDoUpdate({ target: schema.organizations.id, set: { name: org.name, description: org.description } });
       if (login && passwordHash) {
         const userId = id(`user:${org.slug}`);
-        await tx.insert(schema.users).values({ id: userId, email: `${login}@sample.print.test`, name: org.name, passwordHash, emailVerifiedAt: new Date(), emailNotifications: false }).onConflictDoNothing();
+        await tx.insert(schema.users).values({ id: userId, email: `${login}@sample.print.test`, name: org.name, passwordHash, emailVerifiedAt: new Date(), emailNotifications: false })
+          .onConflictDoUpdate({ target: schema.users.id, set: { name: org.name } });
         await tx.insert(schema.memberships).values({ orgId: orgId(org.slug), userId, role: "owner" }).onConflictDoNothing();
       }
     }
@@ -175,9 +177,9 @@ try {
         { id: "lorry", zone: "outside_town", method: "lorry", area: "Nairobi to Nakuru, Eldoret and Mombasa", feeMinor: null, terms: "Quoted by load and distance" },
       ],
     };
-    // A bookshelf title for the sample author (no files: the demo shows the upload step).
-    await tx.insert(schema.publications).values({ id: id("publication:market-days"), orgId: orgId("amina-sample-author"), template: "books", title: "Market Days", subtitle: "Stories from a Nairobi market", contributors: "Amina Sample", edition: "First edition", isbn: "9780306406157",
-      description: "Fictional demo title.", spec: { choices: { size: "a5-size", "inner-paper": "bond-paper-80-gsm", cover: "art-card-300-gsm", "cover-finish": "matt-lamination", binding: "perfect-binding", orientation: "portrait" }, pages: 180, colour: "bw", colourPages: null } }).onConflictDoNothing();
+    // A Print on Demand item for the sample client (no files: the demo shows the upload step).
+    await tx.insert(schema.publications).values({ id: id("publication:market-days"), orgId: orgId("amina-sample-author"), template: "books", title: "Market Days", contributors: "Amina Sample Press", edition: "Version 1",
+      description: "Fictional demo item.", spec: { choices: { size: "a5-size", "inner-paper": "bond-paper-80-gsm", cover: "art-card-300-gsm", "cover-finish": "matt-lamination", binding: "perfect-binding", orientation: "portrait" }, pages: 180, colour: "bw", colourPages: null } }).onConflictDoUpdate({ target: schema.publications.id, set: { contributors: "Amina Sample Press", edition: "Version 1", subtitle: "", isbn: null, description: "Fictional demo item." } });
     for (const [org, deliveryOptions] of Object.entries(delivery))
       await tx.insert(schema.sellerSettings).values({ orgId: orgId(org), deliveryOptions }).onConflictDoUpdate({ target: schema.sellerSettings.orgId, set: { deliveryOptions } });
     await tx.insert(schema.shortlists).values({ orgId: orgId("eastland-retail-group"), memberOrgId: orgId("pearl-sign-textile") }).onConflictDoNothing();

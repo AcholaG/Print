@@ -103,7 +103,7 @@ export const TEMPLATES: Template[] = [
     groups: [variant("Size", ["A5 size", "B5 size"]), variant("Cover", ["Soft cover", "Hard cover"])], quantity: { min: 1 } },
 
   // ---- Books and documents (priced per page) --------------------------------------------------------------------
-  { id: "books", name: "Book printing", category: "books", kind: "book", description: "Books for authors and publishers: trade and A sizes, black & white, colour or mixed, with the binding and cover you choose.",
+  { id: "books", name: "Book printing", category: "books", kind: "book", description: "Books, manuals and reports in A and trade sizes, black & white, colour or mixed, with the binding and cover you choose.",
     groups: [page("Size", [...ISO("A6", "A5", "B5", "A4"), "5 × 8 in", "5.5 × 8.5 in", "Trade (6 × 9 in)", "7 × 10 in", "Letter (8.5 × 11 in)"]),
       page("Inner paper", ["Bond paper 80 gsm", "Art paper", "Cream book paper 70 gsm", "Bond paper 100 gsm", "Matt art paper 115 gsm"]),
       addon("Cover", ["Art card 250 gsm", "Art card 300 gsm", "Art card 350 gsm"]), addon("Cover finish", LAMINATION),
@@ -111,7 +111,7 @@ export const TEMPLATES: Template[] = [
       choice("Orientation", ["Portrait", "Landscape"])],
     book: { minPages: 8, maxPages: 800, pageStep: 2 }, quantity: { min: 1 },
     requirements: "Print-ready PDF, one page per page (not spreads), 3 mm bleed, fonts embedded, images at 300 dpi. Saddle stitch suits up to about 64 pages, in multiples of 4. Send the cover as a separate file with the spine width your printer gives you." },
-  { id: "booklets", name: "Magazines and booklets", category: "books", kind: "book", description: "Magazines, booklets and newsletters on art paper with a self or card cover.",
+  { id: "booklets", name: "Booklet and magazine printing", category: "books", kind: "book", description: "Magazines, booklets and newsletters on art paper with a self or card cover.",
     groups: [page("Size", ISO("A5", "A4")), page("Inner paper", ART_PAPER(115, 130, 150, 170)), addon("Cover", ["Art card 300 gsm", "Art card 250 gsm", "Art paper 200 gsm", "Art paper 170 gsm", "Self cover (same as inside)"]),
       addon("Cover finish", LAMINATION), addon("Binding", ["Saddle stitch (staples)", "Perfect binding"])],
     book: { minPages: 8, maxPages: 200, pageStep: 4 }, quantity: { min: 1 },

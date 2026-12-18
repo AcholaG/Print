@@ -5,6 +5,14 @@ const nextConfig: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: "52mb" } },
   // Uploaded images are served as stored from /media (R2 on Cloudflare).
   images: { unoptimized: true },
+  // Print on Demand was briefly at /publish and /workspace/books.
+  async redirects() {
+    return [
+      { source: "/publish", destination: "/print-on-demand", permanent: true },
+      { source: "/workspace/books", destination: "/workspace/print-on-demand", permanent: true },
+      { source: "/workspace/books/:path*", destination: "/workspace/print-on-demand/:path*", permanent: true },
+    ];
+  },
 };
 
 export default nextConfig;

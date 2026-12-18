@@ -8,9 +8,9 @@ import type { DeliveryOption } from "@/lib/orders/delivery";
 import { Field, FormError, Submit } from "./Form";
 import { DeliveryFields, DeliveryLine, Due, deliveryFee } from "./OrderBuilder";
 
-type Existing = { id: string; template: string; title: string; subtitle: string; contributors: string; edition: string; isbn: string | null; description: string; spec: PubSpec };
+type Existing = { id: string; template: string; title: string; contributors: string; edition: string; description: string; spec: PubSpec };
 
-/** Details and print spec of a book, magazine, catalogue or brochure. Any printer offering the type can price it. */
+/** A Print on Demand item: a book, booklet, magazine, catalogue or brochure with its print spec. Any printer offering the type can price it. */
 export function PublicationForm({ existing, initialType }: { existing?: Existing; initialType?: string }) {
   const [state, action] = useActionState(savePublication, undefined);
   const v = state?.values, e = state?.errors ?? {};
@@ -27,14 +27,12 @@ export function PublicationForm({ existing, initialType }: { existing?: Existing
         <select name="template" key={`type:${type}`} defaultValue={type} onChange={(ev) => setType(ev.target.value)}>{BOOK_TEMPLATES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
       </Field>
       <h2>Details</h2>
-      <Field label="Title" error={e.title}><input name="title" required maxLength={200} defaultValue={val("title", existing?.title ?? "")} /></Field>
+      <Field label="Name" error={e.title} hint="What you call it, e.g. Company profile 2027, Term 1 revision booklet, Parish newsletter."><input name="title" required maxLength={200} defaultValue={val("title", existing?.title ?? "")} /></Field>
       <div className="form-row">
-        <Field label="Subtitle (optional)" error={e.subtitle}><input name="subtitle" maxLength={200} defaultValue={val("subtitle", existing?.subtitle ?? "")} /></Field>
-        <Field label="Edition or issue (optional)" error={e.edition} hint="e.g. 2nd edition, Issue 12, 2027 catalogue"><input name="edition" maxLength={60} defaultValue={val("edition", existing?.edition ?? "")} /></Field>
+        <Field label="Publisher (optional)" error={e.contributors} hint="The organization or person it’s printed for."><input name="contributors" maxLength={300} defaultValue={val("contributors", existing?.contributors ?? "")} /></Field>
+        <Field label="Version or issue (optional)" error={e.edition} hint="e.g. Version 2, Issue 12, 2027"><input name="edition" maxLength={60} defaultValue={val("edition", existing?.edition ?? "")} /></Field>
       </div>
-      <Field label="Author, editor or publisher (optional)" error={e.contributors}><input name="contributors" maxLength={300} defaultValue={val("contributors", existing?.contributors ?? "")} /></Field>
-      <Field label="ISBN (optional)" error={e.isbn} hint="For books you sell. In Kenya, ISBNs are issued by the Kenya National Library Service. Printers print it on the back cover from your cover file."><input name="isbn" maxLength={20} inputMode="numeric" defaultValue={val("isbn", existing?.isbn ?? "")} /></Field>
-      <Field label="Description (optional)" error={e.description} hint="A note for yourself or the printer: audience, deadlines, special finishes."><textarea name="description" rows={3} maxLength={4000} defaultValue={val("description", existing?.description ?? "")} /></Field>
+      <Field label="Notes (optional)" error={e.description} hint="For yourself or the printer: deadlines, special finishes, packing."><textarea name="description" rows={3} maxLength={4000} defaultValue={val("description", existing?.description ?? "")} /></Field>
       <h2>Print specification</h2>
       <p className="muted small">{t.description}</p>
       {e.spec ? <p className="field-error">{e.spec}</p> : null}
@@ -56,7 +54,7 @@ export function PublicationForm({ existing, initialType }: { existing?: Existing
       </div>
       {colour === "mixed" ? <Field label="Pages in colour"><input name="colourPages" type="number" min={1} defaultValue={val("colourPages", String(existing?.spec.colourPages ?? ""))} /></Field> : null}
       {t.requirements ? <p className="muted small">Files: {t.requirements}</p> : null}
-      <Submit>{existing ? "Save changes" : "Add to bookshelf"}</Submit>
+      <Submit>{existing ? "Save changes" : "Save item"}</Submit>
     </form>
   );
 }
@@ -75,7 +73,7 @@ export function PublicationFileForm({ publicationId, purpose, current }: { publi
   );
 }
 
-/** Confirm an order from the bookshelf: delivery, notes and what's paid now. The server prices it again. */
+/** Confirm a Print on Demand order: delivery, notes and what's paid now. The server prices it again. */
 export function PublicationOrderForm({ publicationId, serviceId, quantity, proof, totalMinor, currency, depositBps, sampleFeeMinor, deliveryOptions }: {
   publicationId: string; serviceId: string; quantity: number; proof: boolean; totalMinor: number; currency: string; depositBps: number; sampleFeeMinor: number | null; deliveryOptions: DeliveryOption[];
 }) {

@@ -270,7 +270,7 @@ export const orders = pgTable("orders", {
   // The seller's delivery option the buyer chose (a snapshot) and its fee, included in total_minor. No commission on it.
   deliveryOption: jsonb("delivery_option"),
   deliveryFeeMinor: bigint("delivery_fee_minor", { mode: "number" }).notNull().default(0),
-  // Placed from the bookshelf: the publication, and whether it's a single proof copy.
+  // Placed from Print on Demand: the item, and whether it's a single proof copy.
   publicationId: uuid("publication_id").references(() => publications.id, { onDelete: "set null" }),
   proofCopy: boolean("proof_copy").notNull().default(false),
   status: orderStatus("status").notNull().default("awaiting_payment"),
@@ -301,7 +301,7 @@ export const orderFiles = pgTable("order_files", {
   filename: text("filename").notNull(),
   mimeType: text("mime_type").notNull(),
   sizeBytes: integer("size_bytes").notNull(),
-  // Not unique: an order placed from the bookshelf points at the publication's stored files (never deleted while in use).
+  // Not unique: an order placed from Print on Demand points at the item's stored files (never deleted while in use).
   storageKey: text("storage_key").notNull(),
   createdAt: created(),
 }, (t) => [index("order_files_order").on(t.orderId), index("order_files_key").on(t.storageKey)]);
@@ -473,7 +473,8 @@ export const profileViews = pgTable("profile_views", {
   views: integer("views").notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.orgId, t.day] })]);
 
-// The bookshelf (KDP-style): an organization's books, magazines, catalogues, brochures and other page-based prints.
+// Print on Demand items: an organization's books, booklets, magazines, catalogues, brochures and other page-based prints.
+// (isbn is no longer used by the app.)
 // The spec uses a page-based ("book") service template, so any printer offering that template can price it.
 export const publications = pgTable("publications", {
   id: uuid("id").primaryKey().defaultRandom(),

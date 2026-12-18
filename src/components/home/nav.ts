@@ -4,7 +4,7 @@ export const MAIN_LINKS: TopLink[] = [
   { href: "/#printing-services", label: "Printing Services" },
   { href: "/companies?tab=printer", label: "Find Printers" },
   { href: "/tenders", label: "Tenders" },
-  { href: "/publish", label: "Print a Book" },
+  { href: "/print-on-demand", label: "Print on Demand" },
   { label: "For Printers", children: [
     { href: "/jobs", label: "Find Print Jobs" },
     { href: "/suppliers", label: "Source Supplies" },

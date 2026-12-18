@@ -123,3 +123,22 @@ fieldset.field{border:0;padding:0;margin:0}fieldset.field legend{padding:0;margi
 .inline-upload{margin:4px 0 12px}
 .steps-list{display:grid;gap:6px;padding-left:20px}
 .danger-zone{margin-top:24px}
+
+/* Sign-up: four distinct account types */
+.signup-types{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.signup-types legend{font-weight:600;font-size:13px;margin-bottom:6px}
+.signup-type{-webkit-tap-highlight-color:transparent;position:relative;display:flex;gap:12px;align-items:flex-start;padding:14px 14px 14px 12px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer;background:#fff;transition:border-color .15s,box-shadow .15s}
+.signup-type input{position:absolute;opacity:0;pointer-events:none}
+.signup-type:hover{border-color:var(--tone)}
+.signup-type:has(input:focus-visible){outline:3px solid #75b7ff}
+.signup-type.on{border-color:var(--tone);box-shadow:0 0 0 3px var(--tone-soft);background:var(--tone-bg)}
+.signup-icon{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--tone-soft);color:var(--tone)}
+.signup-text{display:grid;gap:3px;font-size:12.5px;color:var(--muted);padding-right:18px}
+.signup-text b{color:var(--ink);font-size:15px}
+.signup-check{position:absolute;top:10px;right:10px;color:var(--tone)}
+.signup-as{display:flex;align-items:center;gap:6px;margin:4px 0 0;padding:8px 12px;border-radius:9px;background:var(--tone-bg);color:var(--tone);font-weight:600;font-size:13px}
+.tone-individual{--tone:#7c3aed;--tone-soft:#ede4ff;--tone-bg:#faf7ff}
+.tone-corporate{--tone:#0b63ce;--tone-soft:#dbeafe;--tone-bg:#f5f9ff}
+.tone-printer{--tone:#0f766e;--tone-soft:#d5f2ee;--tone-bg:#f4fbfa}
+.tone-supplier{--tone:#b45309;--tone-soft:#fdebd3;--tone-bg:#fffaf3}
+@media(max-width:640px){.signup-types{grid-template-columns:1fr}}

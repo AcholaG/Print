@@ -3,7 +3,7 @@ import { db, schema } from "@/db";
 import { getSession } from "@/lib/auth";
 import { readOrderFile } from "@/lib/orders/files";
 
-/** A bookshelf file: only for the organization that owns the publication, always downloaded. */
+/** A Print on Demand file: only for the organization that owns the item, always downloaded. */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await getSession();
   const id = (await params).id;

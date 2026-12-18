@@ -10,6 +10,6 @@ export default async function EditPublicationPage({ params }: { params: Promise<
   const pub = await publicationFor((await params).id, s.org.id);
   if (!pub) notFound();
   const p = pub.publication;
-  return <><p className="crumbs"><Link href="/workspace/books">Bookshelf</Link> / <Link href={`/workspace/books/${p.id}`}>{p.title}</Link> / Edit</p><PageHead title="Edit title" />
-    <PublicationForm existing={{ id: p.id, template: p.template, title: p.title, subtitle: p.subtitle, contributors: p.contributors, edition: p.edition, isbn: p.isbn, description: p.description, spec: pub.spec }} /></>;
+  return <><p className="crumbs"><Link href="/workspace/print-on-demand">Print on Demand</Link> / <Link href={`/workspace/print-on-demand/${p.id}`}>{p.title}</Link> / Edit</p><PageHead title="Edit item" />
+    <PublicationForm existing={{ id: p.id, template: p.template, title: p.title, contributors: p.contributors, edition: p.edition, description: p.description, spec: pub.spec }} /></>;
 }

@@ -231,7 +231,7 @@ export async function saveDeliveryOptions(_: FormState, form: FormData): Promise
   redirect("/workspace/delivery?saved=1");
 }
 
-// ---- Ordering from the bookshelf ---------------------------------------------------------------------------------
+// ---- Print on Demand orders --------------------------------------------------------------------------------------
 /** A proof copy or a print run of a publication from one printer's service; the publication's files are attached. */
 export async function placePublicationOrder(_: FormState, form: FormData): Promise<FormState> {
   const s = await requireSession();
@@ -240,7 +240,7 @@ export async function placePublicationOrder(_: FormState, form: FormData): Promi
   const pubId = uuid.safeParse(form.get("publicationId")), serviceId = uuid.safeParse(form.get("serviceId"));
   if (!pubId.success || !serviceId.success) return { error: "Choose the printer again." };
   const pub = await publicationFor(pubId.data, s.org.id);
-  if (!pub) return { error: "That publication isn’t on your bookshelf." };
+  if (!pub) return { error: "That item isn’t in your Print on Demand list." };
   const interior = pub.files.find((f) => f.purpose === "interior");
   if (!interior) return { error: "Upload the interior file before ordering." };
   const proof = form.get("proof") === "1";

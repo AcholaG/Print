@@ -10,7 +10,7 @@ import { priceOf, PriceError } from "@/lib/catalog/pricing";
 import { parseDeliveryOptions } from "@/lib/orders/delivery";
 import { sellerSettings } from "@/lib/orders/orders";
 
-/** Confirm a proof copy or print run of a bookshelf title from one printer. */
+/** Confirm a proof copy or print run of a Print on Demand item from one printer. */
 export default async function PublicationOrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ service?: string; qty?: string; proof?: string }> }) {
   const s = await requireSession();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -25,7 +25,7 @@ export default async function PublicationOrderPage({ params, searchParams }: { p
   const p = pub.publication;
   return (
     <>
-      <p className="crumbs"><Link href="/workspace/books">Bookshelf</Link> / <Link href={`/workspace/books/${p.id}`}>{p.title}</Link> / Order</p>
+      <p className="crumbs"><Link href="/workspace/print-on-demand">Print on Demand</Link> / <Link href={`/workspace/print-on-demand/${p.id}`}>{p.title}</Link> / Order</p>
       <PageHead title={proof ? "Order a proof copy" : `Order ${qty.toLocaleString("en")} copies`} intro={`${svc.seller.name} · ${svc.service.title} · about ${svc.service.leadTimeDays} working days`} />
       <div className="book-grid">
         <section className="ws-panel">
@@ -38,7 +38,7 @@ export default async function PublicationOrderPage({ params, searchParams }: { p
           {total != null && pub.files.some((f) => f.purpose === "interior") ? (
             <PublicationOrderForm publicationId={p.id} serviceId={svc.service.id} quantity={qty} proof={proof} totalMinor={total} currency={svc.service.currency}
               depositBps={settings?.depositBps ?? 10000} sampleFeeMinor={svc.service.sampleFeeMinor} deliveryOptions={parseDeliveryOptions(settings?.deliveryOptions)} />
-          ) : <p className="field-error">{problem || "Upload the interior file before ordering."} <Link href={`/workspace/books/${p.id}`}>Back</Link></p>}
+          ) : <p className="field-error">{problem || "Upload the interior file before ordering."} <Link href={`/workspace/print-on-demand/${p.id}`}>Back</Link></p>}
         </section>
       </div>
     </>

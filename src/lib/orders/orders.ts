@@ -70,7 +70,7 @@ function resolveDelivery(settings: Awaited<ReturnType<typeof sellerSettings>>, d
 type StoredFile = { key: string; filename: string; mime: string; size: number };
 /**
  * Place an order for a printer's service. Returns the new order's id.
- * From the bookshelf: `attach` are the publication's stored files (linked, not copied) and `proof` orders one copy
+ * From Print on Demand: `attach` are the publication's stored files (linked, not copied) and `proof` orders one copy
  * at the per-copy price, only from printers who offer samples.
  */
 export async function placePrintOrder(s: Session, serviceId: string, sel: Selection, opts: Delivery & { design: "upload" | "request"; sample: boolean; files: File[]; attach?: StoredFile[]; publicationId?: string; proof?: boolean; title?: string }) {
@@ -103,7 +103,7 @@ export async function placePrintOrder(s: Session, serviceId: string, sel: Select
     });
     if (stored.length) await tx.insert(schema.orderFiles).values(stored.map((f) => ({ orderId: id, orgId: s.org.id, purpose: "design", filename: f.filename, mimeType: f.mime, sizeBytes: f.size, storageKey: f.key })));
     await tx.insert(schema.orderEvents).values({ orderId: id, actorOrgId: s.org.id, actorUserId: s.user.id, type: "placed",
-      note: [opts.proof ? "Proof copy (one copy) from the bookshelf." : opts.publicationId ? "Print run from the bookshelf." : "", design === "none" ? "" : design === "request" ? "Design requested from the printer." : `${stored.length} design file${stored.length === 1 ? "" : "s"} ${opts.attach?.length ? "attached" : "uploaded"}.`].filter(Boolean).join(" ") });
+      note: [opts.proof ? "Proof copy (one copy), Print on Demand." : opts.publicationId ? "Print run, Print on Demand." : "", design === "none" ? "" : design === "request" ? "Design requested from the printer." : `${stored.length} design file${stored.length === 1 ? "" : "s"} ${opts.attach?.length ? "attached" : "uploaded"}.`].filter(Boolean).join(" ") });
   });
   return { id, sellerOrgId: row.service.orgId, title: opts.title ?? row.service.title };
 }

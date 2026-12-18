@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { Building2, CheckCircle2, PackageOpen, Printer, UserRound, type LucideIcon } from "lucide-react";
 import { acceptTerms, changePassword, forgotPassword, resendVerification, resetPassword, signIn, signUp, updateAccount } from "@/app/actions/auth";
 import { TERMS_VERSION } from "@/lib/legal";
 import { ACCOUNT, regions, type OrgKind } from "@/lib/accounts";
@@ -22,55 +23,53 @@ export function SignInForm({ next }: { next?: string }) {
   );
 }
 
-const types: { value: string; label: string; text: string }[] = [
-  { value: "printer", label: "Printing business", text: ACCOUNT.printer.blurb },
-  { value: "supplier", label: "Supplier", text: ACCOUNT.supplier.blurb },
-  { value: "client", label: "Client", text: "Get printing done: post jobs or tenders and compare quotations." },
+// Four distinct account types, each with its own icon and colour, so individuals and organizations can't be confused.
+const types: { value: OrgKind; label: string; text: string; icon: LucideIcon; tone: string }[] = [
+  { value: "individual", label: "Individual", text: "For yourself: personal print jobs like T-shirts, cards, banners, booklets and event printing.", icon: UserRound, tone: "tone-individual" },
+  { value: "corporate", label: "Company or institution", text: "Businesses, schools, churches, NGOs and government: tenders, procurement and Print on Demand for your team.", icon: Building2, tone: "tone-corporate" },
+  { value: "printer", label: "Printing business", text: ACCOUNT.printer.blurb, icon: Printer, tone: "tone-printer" },
+  { value: "supplier", label: "Supplier", text: ACCOUNT.supplier.blurb, icon: PackageOpen, tone: "tone-supplier" },
 ];
 
 export function SignUpForm({ initialType, intent }: { initialType?: string; intent?: "quote" }) {
   const [state, action] = useActionState(signUp, undefined);
   const v = state?.values;
-  const startKind = (v?.kind ?? initialType ?? "printer") as OrgKind | "client";
-  const [type, setType] = useState<string>(startKind === "corporate" || startKind === "individual" ? "client" : startKind);
-  const [clientKind, setClientKind] = useState<OrgKind>(startKind === "individual" ? "individual" : "corporate");
-  const kind: OrgKind = type === "client" ? clientKind : (type as OrgKind);
+  const wanted = v?.kind ?? (initialType === "client" ? "corporate" : initialType);
+  const [kind, setKind] = useState<OrgKind | null>(types.some((t) => t.value === wanted) ? (wanted as OrgKind) : null);
+  const current = types.find((t) => t.value === kind);
   const e = state?.errors ?? {};
   return (
     <form action={action} className="form card padded auth-card wide">
       <h1>Create your account</h1>
       <FormError error={state?.error} />
-      <fieldset className="choice-grid">
-        <legend>Account type</legend>
+      <fieldset className="signup-types">
+        <legend>Who is signing up?</legend>
         {types.map((t) => (
-          <label key={t.value} className={`choice ${type === t.value ? "on" : ""}`}>
-            <input type="radio" name="type" value={t.value} checked={type === t.value} onChange={() => setType(t.value)} />
-            <b>{t.label}</b><span>{t.text}</span>
+          <label key={t.value} className={`signup-type ${t.tone} ${kind === t.value ? "on" : ""}`}>
+            <input type="radio" name="kind" value={t.value} checked={kind === t.value} onChange={() => setKind(t.value)} />
+            <span className="signup-icon" aria-hidden><t.icon size={24} strokeWidth={1.8} /></span>
+            <span className="signup-text"><b>{t.label}</b><span>{t.text}</span></span>
+            {kind === t.value ? <CheckCircle2 className="signup-check" size={20} aria-hidden /> : null}
           </label>
         ))}
       </fieldset>
-      {type === "client" ? (
-        <fieldset className="choice-row">
-          <legend>What kind of client?</legend>
-          <label><input type="radio" checked={clientKind === "corporate"} onChange={() => setClientKind("corporate")} /> A company or institution (tenders and procurement)</label>
-          <label><input type="radio" checked={clientKind === "individual"} onChange={() => setClientKind("individual")} /> An individual (post print jobs)</label>
-        </fieldset>
-      ) : null}
-      <input type="hidden" name="kind" value={kind} />
       {intent ? <input type="hidden" name="intent" value={intent} /> : null}
       {e.kind ? <small className="field-error">{e.kind}</small> : null}
+      {!kind || !current ? <p className="muted">Choose who is signing up to continue. <Link href="/sign-in">Already registered? Sign in</Link></p> : <>
+      <p className={`signup-as ${current.tone}`}><current.icon size={16} aria-hidden /> Signing up as {kind === "individual" ? "an individual" : `a ${current.label.toLowerCase()}`}</p>
       {kind !== "individual" ? (
         <Field label={kind === "corporate" ? "Company or institution name" : "Business name"} error={e.orgName}><input name="orgName" defaultValue={v?.orgName} maxLength={120} required /></Field>
       ) : <input type="hidden" name="orgName" value="" />}
       <div className="form-row">
-        <Field label="Your name" error={e.name}><input name="name" autoComplete="name" defaultValue={v?.name} required /></Field>
+        <Field label={kind === "individual" ? "Your full name" : "Your name"} error={e.name}><input name="name" autoComplete="name" defaultValue={v?.name} required /></Field>
         <Field label="Location" error={e.location}><select name="location" defaultValue={v?.location ?? "Nairobi, Kenya"}>{regions.map((r) => <option key={r}>{r}</option>)}</select></Field>
       </div>
-      <Field label="Email" error={e.email}><input name="email" type="email" autoComplete="email" defaultValue={v?.email} required /></Field>
+      <Field label={kind === "individual" ? "Email" : "Work email"} error={e.email}><input name="email" type="email" autoComplete="email" defaultValue={v?.email} required /></Field>
       <Field label="Password" error={e.password} hint="At least 10 characters."><input name="password" type="password" autoComplete="new-password" minLength={10} required /></Field>
       <TermsCheckbox error={e.accept_terms} />
       <Submit>Create {ACCOUNT[kind].label.toLowerCase()} account</Submit>
       <p className="muted small">Already registered? <Link href="/sign-in">Sign in</Link></p>
+      </>}
     </form>
   );
 }

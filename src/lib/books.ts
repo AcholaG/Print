@@ -1,4 +1,5 @@
-// The bookshelf (KDP-style) for books, magazines, catalogues, brochures and other page-based prints.
+// Print on Demand: books, booklets, magazines, catalogues, brochures and other page-based prints, set up once and
+// ordered from any printer offering the product.
 // A publication's spec is a page-based ("book") template selection without the quantity, so every printer that offers
 // the template can price it with the same engine. Shared by the browser and the server.
 import { z } from "zod";
@@ -36,20 +37,6 @@ export const selectionFor = (spec: PubSpec, quantity: number): Selection =>
 
 /** A proof copy: one copy at the per-copy price (no minimum, runs or quantity discounts). */
 export const proofPricing = (p: Pricing): Pricing => ({ ...p, minQty: 1, maxQty: null, qtyStep: 1, runs: [], tiers: [] });
-
-/** ISBN-10 or ISBN-13 with a valid check digit; returns the normalised form or null. */
-export function normaliseIsbn(input: string): string | null {
-  const v = input.replace(/[\s-]/g, "").toUpperCase();
-  if (/^\d{13}$/.test(v)) {
-    const sum = [...v].reduce((a, c, i) => a + Number(c) * (i % 2 ? 3 : 1), 0);
-    return sum % 10 === 0 ? v : null;
-  }
-  if (/^\d{9}[\dX]$/.test(v)) {
-    const sum = [...v].reduce((a, c, i) => a + (c === "X" ? 10 : Number(c)) * (10 - i), 0);
-    return sum % 11 === 0 ? v : null;
-  }
-  return null;
-}
 
 /** Spec lines for display: "Size: A5 size", "Pages: 120 (black & white)". */
 export function specLines(t: Template, spec: PubSpec) {

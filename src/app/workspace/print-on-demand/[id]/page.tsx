@@ -13,7 +13,7 @@ import { STATUS_LABEL } from "@/lib/orders/orders";
 
 const QUANTITIES = [10, 25, 50, 100, 200, 300, 500, 1000, 2000, 5000];
 
-/** One title on the bookshelf: spec, files, prices from every printer offering it, and its orders. */
+/** One Print on Demand item: spec, files, prices from every printer offering it, and its orders. */
 export default async function PublicationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ qty?: string; saved?: string; uploaded?: string }> }) {
   const s = await requireSession();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -26,21 +26,21 @@ export default async function PublicationPage({ params, searchParams }: { params
   const ready = !!interior;
   return (
     <>
-      <p className="crumbs"><Link href="/workspace/books">Bookshelf</Link> / {p.title}</p>
-      <PageHead title={p.title} intro={[p.subtitle, p.contributors, p.edition].filter(Boolean).join(" · ") || t.name} action={<Link className="btn" href={`/workspace/books/${p.id}/edit`}>Edit</Link>} />
+      <p className="crumbs"><Link href="/workspace/print-on-demand">Print on Demand</Link> / {p.title}</p>
+      <PageHead title={p.title} intro={[p.contributors ? `Publisher: ${p.contributors}` : "", p.edition].filter(Boolean).join(" · ") || t.name} action={<Link className="btn" href={`/workspace/print-on-demand/${p.id}/edit`}>Edit</Link>} />
       {sp.saved ? <Notice>Saved.</Notice> : null}
       {sp.uploaded ? <Notice>{sp.uploaded === "cover" ? "Cover" : "Interior"} uploaded.</Notice> : null}
       <div className="book-grid">
         <section className="ws-panel">
           <h2>{t.name}</h2>
-          <ul className="spec-list">{specLines(t, spec).map((l) => <li key={l}>{l}</li>)}{p.isbn ? <li>ISBN: {p.isbn}</li> : null}</ul>
+          <ul className="spec-list">{specLines(t, spec).map((l) => <li key={l}>{l}</li>)}</ul>
           {p.description ? <p className="pre small">{p.description}</p> : null}
         </section>
         <section className="ws-panel">
           <h2>Print files</h2>
-          <p>{interior ? <>Interior: <a href={`/books/files/${interior.id}`}>{interior.filename}</a> <span className="muted small">({Math.ceil(interior.sizeBytes / 1024).toLocaleString("en")} KB, {formatDate(interior.createdAt)})</span></> : <span className="field-error">No interior file yet: needed before ordering.</span>}</p>
+          <p>{interior ? <>Interior: <a href={`/workspace/print-on-demand/files/${interior.id}`}>{interior.filename}</a> <span className="muted small">({Math.ceil(interior.sizeBytes / 1024).toLocaleString("en")} KB, {formatDate(interior.createdAt)})</span></> : <span className="field-error">No interior file yet: needed before ordering.</span>}</p>
           <PublicationFileForm publicationId={p.id} purpose="interior" current={interior?.filename ?? null} />
-          <p>{cover ? <>Cover: <a href={`/books/files/${cover.id}`}>{cover.filename}</a> <span className="muted small">({formatDate(cover.createdAt)})</span></> : <span className="muted">No cover file yet{spec.choices.cover?.startsWith("self-cover") ? " (not needed for a self cover)" : ""}.</span>}</p>
+          <p>{cover ? <>Cover: <a href={`/workspace/print-on-demand/files/${cover.id}`}>{cover.filename}</a> <span className="muted small">({formatDate(cover.createdAt)})</span></> : <span className="muted">No cover file yet{spec.choices.cover?.startsWith("self-cover") ? " (not needed for a self cover)" : ""}.</span>}</p>
           <PublicationFileForm publicationId={p.id} purpose="cover" current={cover?.filename ?? null} />
           <p className="muted small">Replacing a file doesn’t change orders already placed: they keep the file they were placed with.</p>
         </section>
@@ -63,8 +63,8 @@ export default async function PublicationPage({ params, searchParams }: { params
                 <td>{o.proof != null ? money(o.service.currency, o.proof) : <span className="muted small">Not offered</span>}</td>
                 <td>{o.service.leadTimeDays} working day{o.service.leadTimeDays === 1 ? "" : "s"}</td>
                 <td><div className="row-actions">
-                  {ready && o.proof != null ? <Link className="secondary fit" href={`/workspace/books/${p.id}/order?service=${o.service.id}&proof=1`}>Order proof</Link> : null}
-                  {ready && o.total != null ? <Link className="primary fit" href={`/workspace/books/${p.id}/order?service=${o.service.id}&qty=${qty}`}>Order {qty.toLocaleString("en")}</Link> : null}
+                  {ready && o.proof != null ? <Link className="secondary fit" href={`/workspace/print-on-demand/${p.id}/order?service=${o.service.id}&proof=1`}>Order proof</Link> : null}
+                  {ready && o.total != null ? <Link className="primary fit" href={`/workspace/print-on-demand/${p.id}/order?service=${o.service.id}&qty=${qty}`}>Order {qty.toLocaleString("en")}</Link> : null}
                 </div></td>
               </tr>
             ))}</tbody>
@@ -83,7 +83,7 @@ export default async function PublicationPage({ params, searchParams }: { params
 
       <form action={deletePublication} className="danger-zone">
         <input type="hidden" name="id" value={p.id} />
-        <button className="link danger">Remove from bookshelf</button>
+        <button className="link danger">Delete this item</button>
         <span className="muted small"> Orders already placed keep their files.</span>
       </form>
     </>
