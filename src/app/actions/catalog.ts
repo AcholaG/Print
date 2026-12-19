@@ -8,7 +8,7 @@ import { currencies, hasListings, productCategories } from "@/lib/accounts";
 import { requireSession } from "@/lib/auth";
 import { combos, fromPrice, offered, optKey, pricingSchema, type Pricing } from "@/lib/catalog/pricing";
 import { templateById } from "@/lib/catalog/templates";
-import { tierSchema, variantKey, variantLabel, type PriceTier } from "@/lib/catalogue";
+import { MAX_TIERS, tierSchema, variantKey, variantLabel, type PriceTier } from "@/lib/catalogue";
 import { fieldErrors, priceMinor, values, type FormState } from "@/lib/forms";
 import { gateWrite } from "@/lib/gate";
 import { filesFrom, ImageError, saveImage } from "@/lib/media";
@@ -159,7 +159,10 @@ export async function saveProduct(_: FormState, form: FormData): Promise<FormSta
   if (!Number.isInteger(minQty) || minQty < 1) errors.minQty = "Enter 1 or more.";
   // Retail/wholesale tiers: a row counts once it has a quantity or a price; both are then required.
   const tiers: PriceTier[] = [];
-  for (let i = 0; i < 8; i++) {
+  // As many rows as the form sent (tierRows), up to the limit; empty rows are ignored.
+  const tierRows = Math.min(Math.max(Math.floor(Number(form.get("tierRows"))) || 0, 0), MAX_TIERS);
+  v.tierRows = String(tierRows);
+  for (let i = 0; i < tierRows; i++) {
     for (const k of ["ch", "size", "grade", "min", "price"]) v[`t${i}${k}`] = String(form.get(`t${i}${k}`) ?? "").trim();
     if (!v[`t${i}min`] && !v[`t${i}price`]) continue;
     const t = tierSchema.safeParse({ channel: v[`t${i}ch`], size: v[`t${i}size`], grade: v[`t${i}grade`], minQuantity: Number(v[`t${i}min`]), unitPriceMinor: priceMinor(v[`t${i}price`]) });

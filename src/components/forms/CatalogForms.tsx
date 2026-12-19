@@ -1,6 +1,6 @@
 "use client";
-import { useActionState } from "react";
-import type { ProductOffer } from "@/lib/catalogue";
+import { useActionState, useState } from "react";
+import { MAX_TIERS, type ProductOffer } from "@/lib/catalogue";
 import { saveProduct, saveService } from "@/app/actions/catalog";
 import { currencies, productCategories } from "@/lib/accounts";
 import { combos, fromLabel, optKey, type Pricing } from "@/lib/catalog/pricing";
@@ -119,6 +119,49 @@ export function ServiceForm({ template: t, existing }: { template: Template; exi
 
 type ExistingProduct = { id: string; title: string; category: string; description: string; unitLabel: string; currency: string; priceMinor: number | null; stock: number | null; minQty: number; active: boolean; offer?: ProductOffer | null };
 
+type TierRow = { id: number; channel: string; size: string; grade: string; min: string; price: string };
+const MAX_TIER_ROWS = MAX_TIERS;
+
+/**
+ * Retail/wholesale price rows, added one at a time from the faint row at the bottom (and removed with ×). Inputs are
+ * uncontrolled with stable keys, so removing a row keeps the others as typed. Names are by position (t0…, t1…) and
+ * tierRows says how many there are; the server reads exactly those.
+ */
+function TierRows({ initial }: { initial: Omit<TierRow, "id">[] }) {
+  const [rows, setRows] = useState<TierRow[]>(() => (initial.length ? initial : [{ channel: "retail", size: "", grade: "", min: "", price: "" }]).map((r, id) => ({ ...r, id })));
+  const [next, setNext] = useState(rows.length);
+  const add = () => {
+    if (rows.length >= MAX_TIER_ROWS) return;
+    const last = rows[rows.length - 1];
+    // A new row starts like the one above (same size and grade), the usual next step being a bigger quantity.
+    setRows([...rows, { id: next, channel: last?.channel ?? "retail", size: last?.size ?? "", grade: last?.grade ?? "", min: "", price: "" }]);
+    setNext(next + 1);
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[data-tier-row="${next}"] input[name$="min"]`)?.focus());
+  };
+  return (
+    <>
+      <input type="hidden" name="tierRows" value={rows.length} />
+      {rows.length ? <div className="tier-row tier-head" aria-hidden="true"><span>Channel</span><span>Size</span><span>Grade</span><span>From qty</span><span>Unit price</span><span /></div> : null}
+      {rows.map((r, i) => (
+        <div className="tier-row" key={r.id} data-tier-row={r.id}>
+          <select name={`t${i}ch`} aria-label={`Row ${i + 1}: channel`} defaultValue={r.channel}><option value="retail">Retail</option><option value="wholesale">Wholesale</option></select>
+          <input name={`t${i}size`} aria-label={`Row ${i + 1}: size`} placeholder="Size, e.g. A4" maxLength={80} defaultValue={r.size} />
+          <input name={`t${i}grade`} aria-label={`Row ${i + 1}: grade`} placeholder="Grade, e.g. 80 gsm" maxLength={80} defaultValue={r.grade} />
+          <input name={`t${i}min`} aria-label={`Row ${i + 1}: from quantity`} type="number" min={1} placeholder="From qty" defaultValue={r.min} />
+          <input name={`t${i}price`} aria-label={`Row ${i + 1}: unit price`} inputMode="decimal" placeholder="Unit price" defaultValue={r.price} />
+          <button type="button" className="tier-remove" aria-label={`Remove row ${i + 1}`} title="Remove this row" onClick={() => setRows(rows.filter((x) => x.id !== r.id))}>×</button>
+        </div>
+      ))}
+      {rows.length < MAX_TIER_ROWS ? (
+        <button type="button" className="tier-add" onClick={add}>
+          <span className="tier-add-label">+ Add a row</span>
+          <span className="tier-row tier-ghost" aria-hidden="true"><span>Retail</span><span>Size</span><span>Grade</span><span>From qty</span><span>Unit price</span><span /></span>
+        </button>
+      ) : <p className="muted small">That’s the maximum of {MAX_TIER_ROWS} rows for one product.</p>}
+    </>
+  );
+}
+
 export function ProductForm({ existing }: { existing?: ExistingProduct }) {
   const [state, action] = useActionState(saveProduct, undefined);
   const v = state?.values;
@@ -139,18 +182,9 @@ export function ProductForm({ existing }: { existing?: ExistingProduct }) {
         <legend>Retail and wholesale prices (optional)</legend>
         <p className="muted small">Price by size and grade, and from a minimum quantity, e.g. retail from 1 ream, wholesale from 50 reams. Buyers pick a size and grade; the price is the highest tier their quantity reaches. Leave empty to use the single price above.</p>
         {e.tiers ? <p className="field-error">{e.tiers}</p> : null}
-        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-          const t = existing?.offer?.tiers[i];
-          return (
-            <div className="tier-row" key={i}>
-              <select name={`t${i}ch`} aria-label="Channel" defaultValue={val(`t${i}ch`, t?.channel ?? "retail")}><option value="retail">Retail</option><option value="wholesale">Wholesale</option></select>
-              <input name={`t${i}size`} aria-label="Size" placeholder="Size, e.g. A4" maxLength={80} defaultValue={val(`t${i}size`, t?.size ?? "")} />
-              <input name={`t${i}grade`} aria-label="Grade" placeholder="Grade, e.g. 80 gsm" maxLength={80} defaultValue={val(`t${i}grade`, t?.grade ?? "")} />
-              <input name={`t${i}min`} aria-label="From quantity" type="number" min={1} placeholder="From qty" defaultValue={val(`t${i}min`, t ? String(t.minQuantity) : "")} />
-              <input name={`t${i}price`} aria-label="Unit price" inputMode="decimal" placeholder="Unit price" defaultValue={val(`t${i}price`, t ? amount(t.unitPriceMinor) : "")} />
-            </div>
-          );
-        })}
+        <TierRows key={JSON.stringify(v ?? null)} initial={v?.tierRows != null
+          ? Array.from({ length: Number(v.tierRows) || 0 }, (_, i) => ({ channel: v[`t${i}ch`] ?? "retail", size: v[`t${i}size`] ?? "", grade: v[`t${i}grade`] ?? "", min: v[`t${i}min`] ?? "", price: v[`t${i}price`] ?? "" }))
+          : (existing?.offer?.tiers ?? []).map((t) => ({ channel: t.channel, size: t.size, grade: t.grade, min: String(t.minQuantity), price: amount(t.unitPriceMinor) }))} />
       </fieldset>
       <div className="form-row">
         <Field label="Currency" error={e.currency}><select name="currency" defaultValue={val("currency", existing?.currency ?? "KES")}>{currencies.map((c) => <option key={c}>{c}</option>)}</select></Field>
