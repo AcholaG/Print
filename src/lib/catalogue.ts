@@ -10,7 +10,9 @@ export const tierSchema = z.object({
   unitPriceMinor: z.number().int().positive().max(1e12),
 });
 export type PriceTier = z.infer<typeof tierSchema>;
-export const offerSchema = z.object({ tiers: z.array(tierSchema).max(24) });
+/** Rows one product may have (the form adds them one at a time). */
+export const MAX_TIERS = 100;
+export const offerSchema = z.object({ tiers: z.array(tierSchema).max(MAX_TIERS) });
 export type ProductOffer = z.infer<typeof offerSchema>;
 
 export const variantKey = (t: { size: string; grade: string }) => `${t.size}|${t.grade}`;

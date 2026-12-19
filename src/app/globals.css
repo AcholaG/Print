@@ -108,8 +108,17 @@ fieldset.field{border:0;padding:0;margin:0}fieldset.field legend{padding:0;margi
 /* Supplier retail/wholesale price tiers */
 .price-tiers{border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:12px;display:grid;gap:8px}
 .price-tiers legend{font-weight:600;padding:0 4px}
-.tier-row{display:grid;grid-template-columns:1.1fr 1fr 1fr .8fr .9fr;gap:6px}
-@media (max-width:640px){.tier-row{grid-template-columns:1fr 1fr}}
+.tier-row{display:grid;grid-template-columns:1.1fr 1fr 1fr .8fr .9fr 34px;gap:6px;align-items:center}
+.tier-head{font-size:12px;font-weight:600;color:var(--muted);padding:0 2px;margin-bottom:-2px}
+.tier-remove{width:34px;height:34px;border-radius:8px;border:1px solid transparent;color:var(--muted);font-size:20px;line-height:1}
+.tier-remove:hover{border-color:var(--line);color:#b42318;background:#fdecea}
+/* The faint row at the bottom: click to add another row. */
+.tier-add{display:grid;gap:6px;width:100%;text-align:left;padding:8px;border:1.5px dashed #c8d3e1;border-radius:10px;background:#fafcff;cursor:pointer;transition:border-color .15s,background .15s}
+.tier-add:hover,.tier-add:focus-visible{border-color:var(--brand);background:var(--soft)}
+.tier-add-label{font-weight:700;color:var(--brand);font-size:13px}
+.tier-ghost{opacity:.45;pointer-events:none}
+.tier-ghost span:not(:empty){display:block;border:1px solid var(--line);border-radius:8px;padding:9px 10px;color:var(--muted);font-size:13px;background:#fff}
+@media (max-width:640px){.tier-row{grid-template-columns:1fr 1fr}.tier-head{display:none}.tier-remove{justify-self:end}}
 .tier-ladder{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:.9rem}
 .tier-ladder li{display:flex;justify-content:space-between;padding:6px 10px;border:1px solid var(--line,#e5e7eb);border-radius:8px}
 .tier-ladder li.on{border-color:var(--brand,#0f766e);background:color-mix(in srgb,var(--brand,#0f766e) 8%,transparent)}
